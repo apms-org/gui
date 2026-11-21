@@ -155,7 +155,7 @@ function ThemeEditor({ id, onClose }) {
             <div className="te-pv-main">
               <A.ItemRow title="GitHub" subtitle="aarav-m" time="2m" active favorite />
               <A.ItemRow title="Stripe live key" subtitle="Stripe" icon="key-round" time="2d" />
-              <div className="te-pv-actions"><A.Button size="sm" variant="primary">Save</A.Button><A.Button size="sm">Cancel</A.Button><A.Badge tone="success" dot>Synced</A.Badge><A.Badge tone="danger">Exposed</A.Badge></div>
+              <div className="te-pv-actions"><A.Button size="sm" variant="primary">Save</A.Button><A.Button size="sm">Cancel</A.Button><A.Badge tone="success" dot>Strong</A.Badge><A.Badge tone="danger">Exposed</A.Badge></div>
             </div>
           </div>
           <div className="te-checks">

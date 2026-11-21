@@ -71,7 +71,7 @@ export const passwordOk = (v, c) => PASSWORD_RULES.every((r) => r.test(v)) && v 
 
 export const tildify = (p) => String(p || "").replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, "~");
 
-export function Welcome({ onCreate, onRestore, onOpen, onBack }) {
+export function Welcome({ onCreate, onOpen, onBack }) {
   const status = useStore((s) => s.status) || {};
   return (
     <AuthFrame footer={<><span /><a href={LINKS.docs} target="_blank" rel="noreferrer">Documentation</a></>}>
@@ -81,7 +81,6 @@ export function Welcome({ onCreate, onRestore, onOpen, onBack }) {
       <div className="welcome-choices">
         <A.ChoiceTile variant="list" arrow icon="plus" title="Create a new vault" description="Set a master password and pick how hard the key is to crack." onClick={onCreate} />
         <A.ChoiceTile variant="list" arrow icon="folder-open" title="Open an existing vault" description="Choose a vault.dat made by pm or another Mac." onClick={onOpen} />
-        <A.ChoiceTile variant="list" arrow icon="cloud-upload" title="Restore from cloud" description="Download your vault from Google Drive, GitHub or Dropbox." onClick={onRestore} />
       </div>
       {onBack && <button type="button" className="auth-link" onClick={onBack}><A.Icon name="arrow-left" size={14} />Back to {onBack.label || "your vault"}</button>}
     </AuthFrame>
@@ -133,7 +132,7 @@ export function OpenVault({ onCancel }) {
   );
 }
 
-const SETUP_STEPS = ["Password", "Security", "Spaces", "Unlock", "Create", "Recovery", "Sync"];
+const SETUP_STEPS = ["Password", "Security", "Spaces", "Unlock", "Create", "Recovery"];
 
 export function Setup({ onCancel }) {
   const status = useStore((s) => s.status) || {};
@@ -164,14 +163,11 @@ export function Setup({ onCancel }) {
   const [recKey, setRecKey] = React.useState(null);
   const [savedKey, setSavedKey] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const [provider, setProvider] = React.useState("none");
-  const [repo, setRepo] = React.useState("");
-  const [token, setToken] = React.useState("");
   const [finished, setFinished] = React.useState(false);
 
   const P = profile === "custom" ? custom : PROFILES[profile];
   const chosenCipher = profile === "custom" ? custom.cipher : cipher;
-  const canNext = [passwordOk(pw, pw2), true, true, true, created, !email || !sent || (verified && (!recKey || savedKey)), true][step];
+  const canNext = [passwordOk(pw, pw2), true, true, true, created, !email || !sent || (verified && (!recKey || savedKey))][step];
   const addSpace = () => { const n = spaceInput.trim(); if (n && !spaces.some((s) => s.toLowerCase() === n.toLowerCase())) setSpaces(spaces.concat([n])); setSpaceInput(""); };
 
   const create = async () => {
@@ -204,15 +200,7 @@ export function Setup({ onCancel }) {
     if (r.key) setRecKey(r.key);
   };
   const makeKey = async () => { setBusy(true); const k = await act.newRecoveryKey(); setBusy(false); if (k) setRecKey(k); };
-  const connect = async () => {
-    if (provider === "none") { setFinished(true); return; }
-    setBusy(true); setErr(null);
-    const r = await act.syncConnect(provider === "github" ? { provider, mode: "pat", token, repo } : { provider, mode: "self_hosted" });
-    setBusy(false);
-    if (!r.ok) { setErr(r.error); return; }
-    setFinished(true);
-  };
-  const next = () => { setErr(null); if (step === 6) { connect(); return; } setStep(step + 1); };
+  const next = () => { setErr(null); if (step === SETUP_STEPS.length - 1) { setFinished(true); return; } setStep(step + 1); };
 
   const body = [
     <div className="stack-20" key="pw">
@@ -282,7 +270,7 @@ export function Setup({ onCancel }) {
         </A.KeyValueList>
       </A.FieldGroup>
       {(creating || created) && <div className="derive"><div className="derive-row"><b>{created ? "Vault created" : "Deriving your key"}</b><span className="mono-small">{describe(P)}</span></div><A.Progress value={progress * 100} /></div>}
-      {!creating && !created && <p className="help">Recovery and sync come next. Both are optional.</p>}
+      {!creating && !created && <p className="help">Recovery comes next. It is optional.</p>}
     </div>,
     <div className="stack-20" key="rec">
       <p className="help-lg">If you forget your master password, a code sent to your email plus a recovery key gets you back in. Without them, a forgotten password means a lost vault.</p>
@@ -315,20 +303,6 @@ export function Setup({ onCancel }) {
         </div>
       )}
       {!sent && <p className="help">You can skip this and set it up later in Settings, Recovery.</p>}
-    </div>,
-    <div className="stack-20" key="sync">
-      <p className="help-lg">Sync uploads only the sealed vault file. Providers never see your master password or your items.</p>
-      <A.ChoiceGroup columns={1} label="Sync provider">
-        <A.ChoiceTile variant="list" selected={provider === "none"} onClick={() => setProvider("none")} icon="hard-drive" title="Keep it on this Mac" description="No network. You can add a provider any time." />
-        <A.ChoiceTile variant="list" selected={provider === "github"} onClick={() => setProvider("github")} icon="git-branch" title="GitHub" description="Commits vault.dat to a private repository you own." />
-        <A.ChoiceTile variant="list" selected={provider === "gdrive"} onClick={() => setProvider("gdrive")} icon="cloud" title="Google Drive" description="Your own Drive, through a browser sign-in." />
-        <A.ChoiceTile variant="list" selected={provider === "dropbox"} onClick={() => setProvider("dropbox")} icon="archive" title="Dropbox" description="Your own Dropbox app, through a browser sign-in." />
-      </A.ChoiceGroup>
-      {provider === "github" && <div className="stack-12">
-        <A.Input label="Repository" placeholder="owner/repo" icon="git-branch" value={repo} onChange={(e) => setRepo(e.target.value)} hint="A private repository you own." />
-        <A.Input label="Personal access token" type="password" placeholder="github_pat_..." icon="key-round" value={token} onChange={(e) => setToken(e.target.value)} hint="Contents: read and write on that repository." />
-      </div>}
-      {(provider === "gdrive" || provider === "dropbox") && <A.Callout tone="accent" title="Your browser opens next">APM asks for access to a single app folder, then uploads the encrypted file.</A.Callout>}
     </div>
   ];
 
@@ -338,10 +312,8 @@ export function Setup({ onCancel }) {
     ["Organize with spaces", "Separate groups inside your vault, each with its own items."],
     ["Unlocking", "How APM opens, and when it locks itself."],
     ["Review and create", "Check the choices below. You can change all of them later."],
-    ["Set up recovery", "A way back in if you ever forget your master password."],
-    ["Sync, if you want it", "Keep an encrypted copy somewhere else. Optional."]
+    ["Set up recovery", "A way back in if you ever forget your master password."]
   ];
-  const syncReady = provider !== "github" || (/^[\w.-]+\/[\w.-]+$/.test(repo) && token.length > 8);
 
   if (finished) {
     return (
@@ -378,12 +350,12 @@ export function Setup({ onCancel }) {
             <li key={s} className={i < step ? "is-done" : i === step ? "is-current" : ""}>
               <button type="button" disabled={i > step || creating || (created && i <= 4)} onClick={() => setStep(i)}>
                 <span className="setup-dot">{i < step ? <A.Icon name="check" size={11} strokeWidth={3} /> : i + 1}</span>{s}
-                {(i === 5 || i === 6) && <span className="setup-opt">Optional</span>}
+                {i === 5 && <span className="setup-opt">Optional</span>}
               </button>
             </li>
           ))}
         </ol>
-        <p className="setup-note nodrag"><A.Icon name="hard-drive" size={13} />Everything stays on this Mac unless you turn on sync.</p>
+        <p className="setup-note nodrag"><A.Icon name="hard-drive" size={13} />Everything stays on this Mac.</p>
       </aside>
       <main className="setup-main">
         <div className="setup-body" key={step}>
@@ -395,9 +367,9 @@ export function Setup({ onCancel }) {
         <footer className="setup-foot">
           {created ? <span /> : <A.Button variant="ghost" onClick={() => (step === 0 ? onCancel() : setStep(step - 1))} disabled={creating}>{step === 0 ? "Cancel" : "Back"}</A.Button>}
           <div className="setup-foot-end">
-            {(step === 5 || step === 6) && <A.Button variant="ghost" disabled={busy} onClick={() => { setErr(null); if (step === 5) setStep(6); else setFinished(true); }}>Skip</A.Button>}
+            {step === 5 && <A.Button variant="ghost" disabled={busy} onClick={() => { setErr(null); setFinished(true); }}>Skip</A.Button>}
             {step === 4 && !created ? <A.Button variant="primary" icon="lock" loading={creating} onClick={create}>Create vault</A.Button>
-              : <A.Button variant="primary" iconRight="arrow-right" loading={busy && step === 6} disabled={!canNext || (step === 6 && !syncReady) || busy} onClick={next}>{step === 6 ? (provider === "none" ? "Finish" : "Connect and finish") : "Continue"}</A.Button>}
+              : <A.Button variant="primary" iconRight="arrow-right" disabled={!canNext || busy} onClick={next}>{step === 5 ? "Finish" : "Continue"}</A.Button>}
           </div>
         </footer>
       </main>
@@ -611,7 +583,7 @@ export function Recovery({ onDone, onCancel }) {
   if (!hasKeyPath && !r.quorum) {
     return (
       <AuthFrame>
-        <A.EmptyState icon="life-buoy" title="Recovery is not set up for this vault" action={<A.Button onClick={onCancel} icon="arrow-left">Back to unlock</A.Button>}>Without a recovery email and key, or trustee shares, APM has no way to open the vault. Try your master password again, or restore an older copy from sync.</A.EmptyState>
+        <A.EmptyState icon="life-buoy" title="Recovery is not set up for this vault" action={<A.Button onClick={onCancel} icon="arrow-left">Back to unlock</A.Button>}>Without a recovery email and key, or trustee shares, APM has no way to open the vault. Try your master password again.</A.EmptyState>
       </AuthFrame>
     );
   }
@@ -689,74 +661,6 @@ export function Recovery({ onDone, onCancel }) {
           </div>
         </div>
       )}
-    </AuthFrame>
-  );
-}
-
-export function CloudRestore({ onCancel, onDone }) {
-  const status = useStore((s) => s.status) || {};
-  const [provider, setProvider] = React.useState("github");
-  const [step, setStep] = React.useState(0);
-  const [id, setId] = React.useState("");
-  const [token, setToken] = React.useState("");
-  const [pw, setPw] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState(null);
-  const [target, setTarget] = React.useState(null);
-  const go = async () => {
-    setErr(null);
-    if (step === 0) {
-      if (!id.trim()) { setErr(provider === "github" ? "Enter the repository as owner/repo." : "Enter the retrieval key."); return; }
-      if (provider === "github" && !token.trim()) { setErr("Enter a token that can read the repository."); return; }
-      if (status.exists && !target) {
-        const p = await window.apm.dialog.save({ title: "Save the restored vault", defaultPath: "vault-restored.dat", filters: [{ name: "APM vault", extensions: ["dat"] }] });
-        if (!p) return;
-        setTarget(p);
-      }
-      setStep(1); return;
-    }
-    if (!pw) return;
-    setBusy(true);
-    if (target) { try { await window.apm.app.setVaultPath(target); await act.refreshStatus(); } catch (e) { setBusy(false); setErr((e && e.message) || "Could not use that location."); return; } }
-    const r = await act.syncRestore(provider === "github" ? { provider, repo: id.trim(), token: token.trim(), password: pw, overwrite: !!target } : { provider, key: id.trim(), password: pw, overwrite: !!target });
-    setBusy(false);
-    if (!r.ok) {
-      if (r.code === "wrong_password") { setErr("That is not the master password for the downloaded vault."); setPw(""); return; }
-      setStep(0); setErr(r.error); return;
-    }
-    act.enter();
-    onDone && onDone();
-  };
-  return (
-    <AuthFrame wide>
-      <div className="rec-head">
-        <span className="rec-icon"><A.Icon name="cloud-upload" size={20} /></span>
-        <h1 className="title-1">Restore from cloud</h1>
-        <p className="auth-sub">APM downloads the sealed vault file, then asks for the master password it was created with.</p>
-      </div>
-      <A.Stepper layout="spread" items={["Find your vault", "Unlock it"]} value={["Find your vault", "Unlock it"][step]} />
-      <div className="rec-card">
-        {step === 0 ? (
-          <div className="stack-16">
-            <A.SegmentedControl label="Provider" options={[{ value: "github", label: "GitHub", icon: "git-branch" }, { value: "gdrive", label: "Google Drive", icon: "cloud" }, { value: "dropbox", label: "Dropbox", icon: "archive" }]} value={provider} onChange={(v) => { setProvider(v); setErr(null); }} />
-            {provider === "github" ? <>
-              <A.Input label="Repository" icon="git-branch" placeholder="owner/repo" value={id} onChange={(e) => setId(e.target.value)} autoFocus />
-              <A.Input label="Personal access token" icon="key-round" type="password" placeholder="github_pat_..." value={token} onChange={(e) => setToken(e.target.value)} hint="Needs read access to the repository contents." />
-            </> : <A.Input label="Retrieval key" icon="key-round" placeholder="Your retrieval key" value={id} onChange={(e) => setId(e.target.value)} autoFocus hint="The key shown when you set up sync. pm cloud init prints it too." />}
-            {status.exists && <p className="help">A vault already exists at {tildify(status.path)}. The restored copy is saved to a new file you choose, and APM switches to it.</p>}
-          </div>
-        ) : (
-          <div className="stack-16">
-            <A.Callout tone="accent" title={"Ready to download from " + (provider === "github" ? id : provider === "gdrive" ? "Google Drive" : "Dropbox")}>{"Saved to " + tildify(target || status.path) + " once it decrypts."}</A.Callout>
-            <A.PasswordInput value={pw} onChange={setPw} onSubmit={go} autoFocus busy={busy} error={err} />
-          </div>
-        )}
-        {step === 0 && <ErrorLine>{err}</ErrorLine>}
-        <div className="rec-foot">
-          <A.Button variant="ghost" icon="arrow-left" onClick={() => (step === 0 ? onCancel() : setStep(0))} disabled={busy}>Back</A.Button>
-          <A.Button variant="primary" loading={busy} iconRight="arrow-right" onClick={go} disabled={step === 1 && !pw}>{step === 0 ? "Continue" : "Download and unlock"}</A.Button>
-        </div>
-      </div>
     </AuthFrame>
   );
 }

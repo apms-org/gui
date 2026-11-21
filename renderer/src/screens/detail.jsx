@@ -110,7 +110,7 @@ export function Detail({ item: it }) {
                 {byAi(it) && <A.Badge icon="bot">Added by AI</A.Badge>}
               </div>
               <div className="hero-ident">
-                <button type="button" className="ident" title="Identifier used by pm and .apmignore. Click to copy." onClick={() => { A.copyText((it.space || "Default") + ":" + it.type + ":" + titleOf(it)); ui.toast({ title: "Identifier copied", tone: "neutral", icon: "copy" }); }}><span className="ident-sp">{it.space || "Default"}</span><i>:</i>{it.type}<i>:</i><b>{titleOf(it)}</b></button>
+                <button type="button" className="ident" title="Identifier used by pm. Click to copy." onClick={() => { A.copyText((it.space || "Default") + ":" + it.type + ":" + titleOf(it)); ui.toast({ title: "Identifier copied", tone: "neutral", icon: "copy" }); }}><span className="ident-sp">{it.space || "Default"}</span><i>:</i>{it.type}<i>:</i><b>{titleOf(it)}</b></button>
                 <Cli cmd={"pm get \"" + titleOf(it) + "\""} />
               </div>
             </div>
@@ -251,7 +251,7 @@ function Meta({ it, trust }) {
       </div>
       <div className="section">
         <div className="section-h"><span>Activity</span><span className="muted">From the signed in-vault history</span></div>
-        <div className="activity">{events.map((e, i) => <div key={i} className="activity-row"><A.Badge size="sm" tone={e.action === "DEL" ? "danger" : e.action === "ADD" ? "success" : "neutral"}>{e.action}</A.Badge><span>{e.action === "GET" ? "Viewed or copied" : e.action === "ADD" ? "Added" : e.action === "DEL" ? "Deleted" : e.action === "MERGE" ? "Merged from sync" : "Edited"}</span><span className="muted">{U.dateTime(e.ts)}</span><A.Icon name="check-check" size={13} className="verified-ic" /></div>)}</div>
+        <div className="activity">{events.map((e, i) => <div key={i} className="activity-row"><A.Badge size="sm" tone={e.action === "DEL" ? "danger" : e.action === "ADD" ? "success" : "neutral"}>{e.action}</A.Badge><span>{e.action === "GET" ? "Viewed or copied" : e.action === "ADD" ? "Added" : e.action === "DEL" ? "Deleted" : e.action === "MERGE" ? "Merged" : "Edited"}</span><span className="muted">{U.dateTime(e.ts)}</span><A.Icon name="check-check" size={13} className="verified-ic" /></div>)}</div>
       </div>
     </div>
   );

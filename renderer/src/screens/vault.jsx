@@ -222,7 +222,7 @@ function TrashDetail({ it }) {
       </div>
       <div className="detail-scroll"><div className="detail-body">
         <div className="hero"><A.ItemIcon name={titleOf(it)} size="lg" icon={it.type === "password" ? undefined : t.icon} src={iconFor(it)} /><div className="hero-text"><h2 className="title-1 hero-title">{titleOf(it)}</h2><div className="hero-badges"><A.Badge icon={t.icon}>{t.label}</A.Badge><SpaceChip name={it.space} disk={disk} /><A.Badge tone="danger" icon="trash-2">Deleted {U.agoLong(it.deletedAt)}</A.Badge></div></div></div>
-        <A.Callout tone="neutral" title="This item is in Trash">It is kept inside the encrypted vault, and syncs with it, until you empty Trash. pm does not show it. Restore puts it back where it was.</A.Callout>
+        <A.Callout tone="neutral" title="This item is in Trash">It is kept inside the encrypted vault until you empty Trash. pm does not show it. Restore puts it back where it was.</A.Callout>
       </div></div>
     </section>
   );

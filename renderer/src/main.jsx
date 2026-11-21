@@ -2,7 +2,7 @@ import { useStore, store, A as act } from "./lib/store.js";
 import { ui } from "./lib/ui.js";
 import { A } from "./lib/ds.js";
 import { PRESETS, applyTheme } from "./lib/themes.js";
-import { Welcome, Setup, Lock, Recovery, CloudRestore, OpenVault } from "./screens/auth.jsx";
+import { Welcome, Setup, Lock, Recovery, OpenVault } from "./screens/auth.jsx";
 import { Shell, ToastHost } from "./screens/shell.jsx";
 import { PairHost } from "./screens/pair.jsx";
 
@@ -81,10 +81,9 @@ function App() {
   const back = () => setScreen(null);
   const gate = () => {
     if (screen === "setup" && !S.session.unlocked) return <Setup onCancel={() => setScreen(exists ? "welcome" : null)} />;
-    if (screen === "restore" && !S.session.unlocked) return <CloudRestore onCancel={() => setScreen(exists ? "welcome" : null)} onDone={back} />;
     if (screen === "open" && !S.session.unlocked) return <OpenVault onCancel={() => setScreen(exists ? "welcome" : null)} />;
     if (!exists || screen === "welcome") {
-      return <Welcome onCreate={() => setScreen("setup")} onRestore={() => setScreen("restore")} onOpen={() => setScreen("open")} onBack={exists ? Object.assign(back, { label: act.lockInfo().name }) : null} />;
+      return <Welcome onCreate={() => setScreen("setup")} onOpen={() => setScreen("open")} onBack={exists ? Object.assign(back, { label: act.lockInfo().name }) : null} />;
     }
     if (!S.session.unlocked) {
       if (screen === "recover") return <Recovery onDone={back} onCancel={back} />;

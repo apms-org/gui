@@ -211,7 +211,7 @@ export function Maintenance() {
         <A.SettingRow icon="shield-check" title="Verify integrity" description="Checks every commit signature in the history chain."><Cli cmd="pm lgit verify" /><A.Button size="sm" onClick={verify}>Verify</A.Button></A.SettingRow>
       </Card>
       <Card danger title="Danger zone" flush>
-        <A.SettingRow danger icon="triangle-alert" title="Destroy this vault" description="Deletes vault.dat, its history snapshots and sessions from this Mac. There is no undo, and synced copies are not touched."><A.Button size="sm" variant="danger" onClick={() => ui.open("destroy")} disabled={disk.readonly}>Destroy vault</A.Button></A.SettingRow>
+        <A.SettingRow danger icon="triangle-alert" title="Destroy this vault" description="Deletes vault.dat, its history snapshots and sessions from this Mac. There is no undo."><A.Button size="sm" variant="danger" onClick={() => ui.open("destroy")} disabled={disk.readonly}>Destroy vault</A.Button></A.SettingRow>
       </Card>
     </>
   );
@@ -228,7 +228,6 @@ function DestroyDialog({ onClose }) {
       footer={phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="danger" disabled={typed !== disk.meta.name} onClick={go}>Destroy vault</A.Button></> : null}>
       {phase === "ask" ? (
         <div className="stack-12">
-          {disk.sync.providers.some((p) => p.connected) && <A.Callout tone="warning" title="Synced copies stay">Encrypted copies on {disk.sync.providers.filter((p) => p.connected).map((p) => ({ github: "GitHub", gdrive: "Google Drive", dropbox: "Dropbox" }[p.id] || p.id)).join(" and ")} are not deleted.</A.Callout>}
           <A.Input label={<span>Type <b className="mono-inline">{disk.meta.name}</b> to confirm</span>} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
           {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
         </div>

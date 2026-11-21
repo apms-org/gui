@@ -23,7 +23,6 @@ const AUDIT_GROUPS = [
   { value: "access", label: "Unlocks", test: (a) => /UNLOCK|LOCK|ANOMALY|READONLY|SESSION|EPHEMERAL/.test(a) },
   { value: "watchtower", label: "Watchtower", test: (a) => /WATCHTOWER|ACTIVITY|BREACH_CHECK|ITEM_MARKED|TRUST_VIEWED|ANOMALY/.test(a) },
   { value: "changes", label: "Changes", test: (a) => /SAVED|LGIT|PROFILE|SETTINGS|IMPORT|EXPORT|CLEANUP|PASSWORD|POLICY|INJECT/.test(a) },
-  { value: "sync", label: "Sync", test: (a) => /CLOUD/.test(a) },
   { value: "ai", label: "AI", test: (a) => /MCP/.test(a) },
   { value: "recovery", label: "Recovery", test: (a) => /RECOVERY|TOUCHID|MASTER|PASSKEY|BRIDGE/.test(a) }
 ];
@@ -145,7 +144,7 @@ function Events() {
   const rows = disk.history.filter((e) => a === "all" || e.action === a);
   return (
     <div className="stack-12">
-      <div className="chips">{["all", "ADD", "EDIT", "GET", "DEL", "MERGE"].map((x) => <A.Chip key={x} selected={a === x} onClick={() => setA(x)}>{x === "all" ? "All" : x}</A.Chip>)}</div>
+      <div className="chips">{["all", "ADD", "EDIT", "GET", "DEL"].map((x) => <A.Chip key={x} selected={a === x} onClick={() => setA(x)}>{x === "all" ? "All" : x}</A.Chip>)}</div>
       <div className="audit">
         {rows.slice(0, 200).map((e, i) => (
           <div key={i} className="audit-row">

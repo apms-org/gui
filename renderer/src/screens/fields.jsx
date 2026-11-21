@@ -218,7 +218,7 @@ function FileEdit({ def, label, value, onChange }) {
   const ref = React.useRef(null);
   const take = (f) => {
     if (!f) return;
-    if (f.size > 50 * 1048576) { setErr("Files over 50 MB make the vault slow to open and sync. Keep large files outside the vault."); return; }
+    if (f.size > 50 * 1048576) { setErr("Files over 50 MB make the vault slow to open. Keep large files outside the vault."); return; }
     setErr(null);
     const r = new FileReader(); r.onload = () => { const s = String(r.result); onChange({ name: f.name, size: f.size, mime: f.type || "application/octet-stream", data: s.slice(s.indexOf(",") + 1) }); }; r.readAsDataURL(f);
   };

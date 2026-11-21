@@ -71,7 +71,6 @@ export function SpacesSettings() {
           </div>
         ))}
       </Card>
-      <p className="help">Spaces sync as part of the vault. You can leave a space out of a provider with <span className="mono-inline">.apmignore</span> in Sync.</p>
     </>
   );
 }
@@ -98,8 +97,7 @@ const ALERT_EVENTS = [
   { level: 2, action: "SETTINGS_CHANGED", label: "Security settings changed" },
   { level: 2, action: "MCP_TOKEN_CREATED", label: "AI token created" },
   { level: 3, action: "VAULT_UNLOCKED", label: "Every unlock" },
-  { level: 3, action: "DATA_EXPORTED", label: "Exports" },
-  { level: 3, action: "CLOUD_SYNC_SUCCESS", label: "Syncs" }
+  { level: 3, action: "DATA_EXPORTED", label: "Exports" }
 ];
 
 export function Alerts() {
@@ -121,7 +119,7 @@ export function Alerts() {
       </Card>
       <Card title="What to send" cli={"pm auth level " + lvl}>
         <div className="levels">
-          {[[1, "Critical only", "Failed unlocks, serious unusual activity, recovery and destroy."], [2, "Security changes", "Critical, plus password, profile, token and policy changes."], [3, "Everything", "Every unlock, export and sync. Noisy."]].map(([v, t, d]) => (
+          {[[1, "Critical only", "Failed unlocks, serious unusual activity, recovery and destroy."], [2, "Security changes", "Critical, plus password, profile, token and policy changes."], [3, "Everything", "Every unlock and export. Noisy."]].map(([v, t, d]) => (
             <button key={v} type="button" className={cx("level", lvl === v && "is-on")} disabled={!m.alerts} onClick={() => act.meta({ securityLevel: v })} aria-pressed={lvl === v ? "true" : "false"}>
               <span className="level-top"><span className="level-n">Level {v}</span>{lvl === v && <A.Icon name="check" size={14} strokeWidth={2.5} />}</span>
               <b>{t}</b><span>{d}</span>

@@ -7,7 +7,6 @@ import { Security } from "./security.jsx";
 import { RecoverySettings } from "./recovery.jsx";
 import { Sessions } from "./sessions.jsx";
 import { Appearance } from "./appearance.jsx";
-import { Sync } from "./sync.jsx";
 import { Passkeys } from "./passkeys.jsx";
 import { AiAccess } from "./ai.jsx";
 import { ImportExport, Developer, Maintenance } from "./data.jsx";
@@ -27,7 +26,6 @@ export const SECTIONS = [
     { id: "alerts", label: "Alerts", icon: "bell", keys: "security alerts email anomaly unusual activity level" }
   ] },
   { group: "Connections", items: [
-    { id: "sync", label: "Sync", icon: "cloud", keys: "cloud github google drive dropbox apmignore conflict diff" },
     { id: "passkeys", label: "Browser extension", icon: "puzzle", keys: "passkey browser extension bridge pairing pair connect token webauthn autofill fill chrome edge arc brave" },
     { id: "ai", label: "MCP", icon: "mcp", keys: "ai access model context protocol claude cursor codex vscode windsurf gemini assistants agents connect allow permissions tokens approvals requests transactions pause resume bypass always allow touch id approve expire expiry new assistants block secrets 2fa default permissions" }
   ] },
@@ -53,7 +51,7 @@ export function Settings({ theme, onTheme }) {
   const body = {
     general: <General />, security: <Security />, recovery: <RecoverySettings />, sessions: <Sessions />,
     appearance: <Appearance theme={theme} onTheme={onTheme} />, spaces: <SpacesSettings />, alerts: <Alerts />,
-    sync: <Sync />, passkeys: <Passkeys />, ai: <AiAccess />,
+    passkeys: <Passkeys />, ai: <AiAccess />,
     import: <ImportExport />, developer: <Developer />, maintenance: <Maintenance />, about: <About />
   }[cur];
   return (

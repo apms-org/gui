@@ -10,8 +10,8 @@ const cx = U.cx;
 export const TOOL_GROUPS = [
   { id: "read", label: "Read", risk: "low", desc: "See names and structure, never secrets.", tools: ["list_vault", "search_vault"] },
   { id: "secrets", label: "Secrets", risk: "high", desc: "Read secret values and one-time codes.", tools: ["get_entry", "decrypt_entry", "get_totp"] },
-  { id: "write", label: "Write", risk: "high", desc: "Ask to add, change or delete. You approve every change.", tools: ["add_entry", "edit_entry", "delete_entry", "manage_spaces", "cloud_sync"] },
-  { id: "admin", label: "Admin", risk: "medium", desc: "Profiles, cloud settings, history and audit logs.", tools: ["manage_profiles", "cloud_config", "get_history", "get_audit_logs"] },
+  { id: "write", label: "Write", risk: "high", desc: "Ask to add, change or delete. You approve every change.", tools: ["add_entry", "edit_entry", "delete_entry", "manage_spaces"] },
+  { id: "admin", label: "Admin", risk: "medium", desc: "Profiles, history and audit logs.", tools: ["manage_profiles", "get_history", "get_audit_logs"] },
   { id: "utility", label: "Utility", risk: "low", desc: "Password generation and pending requests.", tools: ["generate_password", "tx_list", "tx_abort"] }
 ];
 const ALL_TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);

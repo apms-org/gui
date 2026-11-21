@@ -87,8 +87,6 @@ function normalize(d) {
   x.bridge = Object.assign({ token: "", port: 41417, running: false }, d.bridge || {});
   const r = d.recovery || {};
   x.recovery = Object.assign({ email: "", emailVerified: false, key: false, keyCreated: 0, codesCreated: 0, passkey: false, quorum: null }, r, { codes: r.codes && !Array.isArray(r.codes) ? r.codes : { total: arr(r.codes).length, unused: arr(r.codes).filter((c) => !c.used).length } });
-  const sy = d.sync || {};
-  x.sync = Object.assign({ auto: false, lastSync: 0, pending: false, ignore: "", ignorePath: "" }, sy, { providers: arr(sy.providers) });
   const m = d.mcp || {};
   x.mcp = Object.assign({ enabled: false, clients: {} }, m, { tokens: arr(m.tokens), tx: arr(m.tx).map(normTx), assistants: arr(m.assistants).map(normAssistant), clients: m.clients || {}, policy: normPolicy(m.policy) });
   x.sessions = arr(d.sessions);
@@ -130,7 +128,7 @@ function friendly(e) {
   if (code === "vault_newer") return NEWER_VAULT;
   if (code === "locked") return "The vault is locked.";
   if (code === "readonly") return "This session is read-only.";
-  if (code === "network") return "Could not reach the provider. Check your connection and try again.";
+  if (code === "network") return "Could not connect. Check your connection and try again.";
   return (e && e.message) || "Something went wrong.";
 }
 
@@ -445,27 +443,6 @@ A.pairRespond = async (id, allow) => {
 };
 A.pairExpire = (id) => endPair(id, "expired");
 A.bridgeSeen = () => newer(S.seen, S.disk && S.disk.bridge.lastSeen);
-
-A.syncConnect = (p) => run("sync.connect", p, { quiet: true });
-A.syncDisconnect = (provider) => run("sync.disconnect", { provider });
-A.syncNow = async (provider) => {
-  const list = S.disk ? S.disk.sync.providers.filter((p) => p.connected && (!provider || p.id === provider)) : [];
-  if (!list.length) return 0;
-  S.busy.sync = true; emit();
-  const r = await run("sync.now", provider ? { provider } : {});
-  S.busy.sync = false; emit();
-  return r.ok ? (r.count != null ? r.count : list.length) : 0;
-};
-A.syncDiff = (provider) => run("sync.diff", { provider }, { quiet: true });
-A.syncApply = (provider, selected) => run("sync.apply", { provider, selected });
-A.syncIgnore = (text) => run("sync.ignore", { text });
-A.syncAuto = (on) => run("sync.auto", { on: !!on });
-A.syncRestore = async (p) => {
-  S.disk = null;
-  const r = await run("sync.restore", Object.assign({ overwrite: false }, p), { quiet: true });
-  if (r.ok) { if (!S.disk) await loadSnapshot(); await A.refreshStatus(); }
-  return r;
-};
 
 // MCP. Assistants pair once through the approval panel; tokens are legacy.
 let harnesses = null;

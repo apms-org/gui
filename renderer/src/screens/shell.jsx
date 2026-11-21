@@ -31,10 +31,6 @@ function Sidebar({ theme, onTheme }) {
   const pick = (filter) => { ui.go({ view: "vault", filter }); ui.query(""); };
   const pendingAi = disk.mcp.tx.filter((t) => t.status === "pending").length;
   const watch = attention(useWt());
-  const sync = disk.sync.providers.filter((p) => p.connected);
-  const syncing = useStore((s) => !!s.busy.sync);
-  const [, tick] = React.useReducer((x) => x + 1, 0);
-  React.useEffect(() => { const t = setInterval(tick, 20000); return () => clearInterval(t); }, []);
   return (
     <aside className="side" aria-label="Sidebar">
       <div className="side-top drag">
@@ -59,11 +55,6 @@ function Sidebar({ theme, onTheme }) {
         {pendingAi > 0 && <button type="button" className="side-alert" onClick={() => ui.go({ view: "settings", section: "ai" })}><A.Icon name="bot" size={14} /><span><b>{pendingAi} AI request{pendingAi === 1 ? "" : "s"}</b> waiting for approval</span><A.Icon name="chevron-right" size={13} /></button>}
         {disk.newerFormat ? <div className="side-alert is-ro" role="status"><A.Icon name="eye" size={14} /><span><b>Read-only.</b> {NEWER_VAULT}</span></div>
           : session.readonly && <div className="side-alert is-ro"><A.Icon name="eye" size={14} /><span><b>Read-only</b>{session.readonlyUntil ? " until " + new Date(session.readonlyUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}</span></div>}
-        <button type="button" className="sync" title="Encrypted before upload" onClick={() => ui.go({ view: "settings", section: "sync" })}>
-          <A.Icon name={sync.length ? (syncing ? "refresh-cw" : "cloud-check") : "cloud-off"} size={14} className={cx(syncing && "spin", sync.length && !syncing && "is-ok")} />
-          <span>{sync.length ? (syncing ? <b>Syncing</b> : <><b>{sync.some((p) => p.state === "error") ? "Sync failed" : "Synced"}</b> to {sync.length === 1 ? providerName(sync[0].id) : sync.length + " places"}</>) : "Local only"}</span>
-          <span className="sync-time">{sync.length && !syncing ? U.ago(Math.max(disk.sync.lastSync || 0, ...sync.map((p) => p.last || 0))) : ""}</span>
-        </button>
         <A.NavItem icon="trash-2" label="Trash" count={disk.trash.length} active={r.view === "vault" && r.filter === "trash"} onClick={() => pick("trash")} />
         <A.NavItem icon="settings" label="Settings" kbd={["⌘", ","]} active={r.view === "settings"} onClick={() => ui.go({ view: "settings" })} />
         <A.NavItem icon="lock" label="Lock vault" kbd={["⌘", "L"]} onClick={() => act.lock("manual")} />
@@ -71,8 +62,6 @@ function Sidebar({ theme, onTheme }) {
     </aside>
   );
 }
-export const providerName = (id) => ({ github: "GitHub", gdrive: "Google Drive", dropbox: "Dropbox" }[id] || id);
-
 function CommandHost({ disk, onTheme }) {
   const u = useUi();
   useIcons();
@@ -96,7 +85,6 @@ function CommandHost({ disk, onTheme }) {
     ...TYPES.slice(0, 25).map((t) => ({ label: "New " + t.label.toLowerCase(), icon: t.icon, keywords: "add create " + t.plural, onSelect: () => ui.open("new", { type: t.id }) })),
     { label: "Generate password", icon: "dices", kbd: ["⌘", "G"], onSelect: () => ui.open("generator") },
     { label: "New space", icon: "folder-plus", kbd: ["⇧", "⌘", "N"], onSelect: () => ui.open("space-new") },
-    { label: "Sync now", icon: "refresh-cw", onSelect: async () => { const n = await act.syncNow(); ui.toast({ title: n ? "Synced to " + n + " provider" + (n === 1 ? "" : "s") : "No sync providers connected", tone: n ? "success" : "neutral" }); } },
     { label: "Import items", icon: "download", onSelect: () => ui.open("import") },
     { label: "Export items", icon: "file-down", onSelect: () => ui.open("export") },
     { label: "Undo last change", icon: "undo-2", kbd: ["⌘", "Z"], onSelect: undoLast },
@@ -106,7 +94,7 @@ function CommandHost({ disk, onTheme }) {
     { label: "Keyboard shortcuts", icon: "keyboard", kbd: ["⌘", "/"], onSelect: () => ui.open("shortcuts") },
     { label: "Lock vault", icon: "lock", kbd: ["⌘", "L"], onSelect: () => act.lock("manual") }
   ];
-  const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["sync", "Sync"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["developer", "Developer"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
+  const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["developer", "Developer"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
   return <A.CommandMenu open onClose={() => ui.cmd(false)} placeholder="Search items, actions and settings" groups={[{ label: "Items", items, limit: 8, idleLimit: 5 }, { label: "Actions", items: actions, limit: 6, idleLimit: 5 }, { label: "Copy", items: copies, limit: 5, idleLimit: 0 }, { label: "Go to", items: nav, limit: 6, idleLimit: 4 }, { label: "Settings", items: settings, limit: 5, idleLimit: 0 }]} />;
 }
 
