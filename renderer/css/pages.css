@@ -488,3 +488,44 @@
 .xfer-sum .muted{display:inline-flex;align-items:center;gap:6px}
 .tnum{font-variant-numeric:tabular-nums}
 @media (max-width:720px){.xfer-picks{grid-template-columns:repeat(2,minmax(0,1fr))}.xfer-dialog .apm-choices{--cols:1!important}}
+
+/* Settings, Account and sync */
+.sync-facts{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;list-style:none}
+.sync-facts li{display:flex;align-items:flex-start;gap:12px}
+.sync-facts li>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sync-facts b{font-size:14px;line-height:20px;font-weight:500;color:var(--text)}
+.sync-facts span:not(.sync-facts-icon){font-size:13px;line-height:19px;color:var(--text-secondary);text-wrap:pretty}
+.sync-facts-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--radius-md);background:var(--fill);color:var(--text-secondary)}
+.sync-facts.is-compact{gap:12px;margin-top:4px}
+.sync-facts.is-compact .sync-facts-icon{width:28px;height:28px}
+.sync-facts.is-compact b{font-size:13px;line-height:18px}
+.sync-mail{display:flex;align-items:flex-start;gap:12px}
+.sync-mail p{margin:6px 0 0;font-size:14px;line-height:21px;color:var(--text-secondary)}
+.sync-mail b{font-weight:500;color:var(--text)}
+.sync-flow{display:flex;flex-direction:column;align-items:flex-start;gap:16px;min-width:0}
+.sync-flow>.apm-words,.sync-flow>.apm-field,.sync-flow>.otp,.sync-flow>.apm-hint{align-self:stretch}
+.sync-flow-head{display:flex;flex-direction:column;gap:4px}
+.sync-flow-title{margin:0;font-size:15px;line-height:22px;font-weight:600;letter-spacing:-.011em;color:var(--text)}
+.sync-flow-sub{margin:0;max-width:540px;font-size:13px;line-height:19px;color:var(--text-secondary);text-wrap:pretty}
+.sync-flow-other{display:flex;flex-direction:column;gap:8px;align-self:stretch;margin-top:4px;padding-top:16px;border-top:1px solid var(--border)}
+.sync-flow-label{color:var(--text-tertiary);font-size:11px;line-height:16px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.sync-flow-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;align-self:stretch}
+.sync-flow-foot-end{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.sync-code-input input{font-family:var(--font-mono);letter-spacing:.04em}
+.sync-fine{margin:0;font-size:12px;line-height:17px;color:var(--text-tertiary);text-wrap:pretty}
+.sync-machinery{font-family:var(--font-mono);font-size:11.5px;line-height:16px;color:var(--text-tertiary);text-align:center}
+.sync-progress{align-items:stretch}
+.sync-device-tile{display:grid;place-items:center;width:48px;height:48px;border-radius:var(--radius-lg);background:var(--fill);box-shadow:inset 0 0 0 1px var(--border);color:var(--text)}
+.sync-prompt-words{align-self:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
+.link-body{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.link-code{display:flex;align-items:center;justify-content:space-between;gap:12px;align-self:stretch;padding:8px 8px 8px 16px;border-radius:var(--radius-lg);background:var(--bg-subtle);box-shadow:inset 0 0 0 1px var(--border)}
+.link-code-value{min-width:0;color:var(--text);font-family:var(--font-mono);font-size:20px;line-height:28px;font-weight:500;letter-spacing:.08em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:all;text-align:left}
+.link-wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:184px;height:184px;color:var(--text-tertiary);font-size:13px;line-height:18px}
+.sync-flow-foot.is-split{padding-top:16px;border-top:1px solid var(--border)}
+.sync-strong{font-weight:500;color:var(--text)}
+.profile-photo{display:flex;align-items:center;gap:16px}
+.profile-photo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.profile-photo-actions .sync-fine{flex-basis:100%}
+.sync-row-progress{margin-top:6px}
+.sync-first-pull{max-width:none;align-items:stretch;text-align:center}
+@media (max-width:560px){.account-row{flex-wrap:wrap}.account-row .apm-setting-text{flex-basis:calc(100% - 54px)}.account-row .apm-setting-control{width:100%;padding-left:54px}}

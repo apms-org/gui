@@ -1,10 +1,12 @@
 import { useStore, store, A as act } from "./lib/store.js";
 import { ui } from "./lib/ui.js";
 import { A } from "./lib/ds.js";
+import U from "./lib/util.js";
 import { PRESETS, applyTheme } from "./lib/themes.js";
 import { Welcome, Setup, Lock, Recovery, OpenVault } from "./screens/auth.jsx";
 import { Shell, ToastHost } from "./screens/shell.jsx";
 import { PairHost } from "./screens/pair.jsx";
+import { SignInNew, ApprovalHost, KeysHost } from "./screens/sync.jsx";
 
 const resolveTheme = (prefs) => {
   const id = prefs.theme || "system";
@@ -46,7 +48,7 @@ function App() {
   const key = (theme.id || "") + JSON.stringify(theme.c || {}) + sysDark;
   React.useLayoutEffect(() => { setBase(applyTheme(theme, sysDark)); }, [key]);
   React.useEffect(() => { document.documentElement.setAttribute("data-density", prefs.density || "comfortable"); }, [prefs.density]);
-  React.useEffect(() => { act.boot(); }, []);
+  React.useEffect(() => { act.boot(); const phone = window.apm && (window.apm.android || window.apm.ios); if (phone) phone.ready(); }, []);
   const first = React.useRef(true);
   React.useEffect(() => {
     if (!S.session.unlocked) return;
@@ -82,8 +84,9 @@ function App() {
   const gate = () => {
     if (screen === "setup" && !S.session.unlocked) return <Setup onCancel={() => setScreen(exists ? "welcome" : null)} />;
     if (screen === "open" && !S.session.unlocked) return <OpenVault onCancel={() => setScreen(exists ? "welcome" : null)} />;
+    if (screen === "account" && !S.session.unlocked) return <SignInNew existing={exists && !U.mobile ? S.status.path : null} onCancel={() => setScreen(exists ? "welcome" : null)} />;
     if (!exists || screen === "welcome") {
-      return <Welcome onCreate={() => setScreen("setup")} onOpen={() => setScreen("open")} onBack={exists ? Object.assign(back, { label: act.lockInfo().name }) : null} />;
+      return <Welcome onCreate={() => setScreen("setup")} onOpen={() => setScreen("open")} onAccount={exists && U.mobile ? null : () => setScreen("account")} onBack={exists ? Object.assign(back, { label: act.lockInfo().name }) : null} />;
     }
     if (!S.session.unlocked) {
       if (screen === "recover") return <Recovery onDone={back} onCancel={back} />;
@@ -93,7 +96,7 @@ function App() {
     return <Shell theme={base} onTheme={onTheme} />;
   };
   const view = gate();
-  return <>{view}<PairHost />{view.type !== Shell && <ToastHost />}</>;
+  return <>{view}<PairHost /><ApprovalHost /><KeysHost />{view.type !== Shell && <ToastHost />}</>;
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);

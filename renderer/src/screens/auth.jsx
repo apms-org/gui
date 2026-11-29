@@ -11,7 +11,7 @@ function Traffic() {
   return <div className="traffic" aria-hidden="true"><i /><i /><i /></div>;
 }
 
-function AuthFrame({ children, footer, wide, grid = true }) {
+export function AuthFrame({ children, footer, wide, grid = true }) {
   return (
     <div className="auth drag">
       {grid && <div className="auth-grid" aria-hidden="true" />}
@@ -71,16 +71,17 @@ export const passwordOk = (v, c) => PASSWORD_RULES.every((r) => r.test(v)) && v 
 
 export const tildify = (p) => String(p || "").replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, "~");
 
-export function Welcome({ onCreate, onOpen, onBack }) {
+export function Welcome({ onCreate, onOpen, onAccount, onBack }) {
   const status = useStore((s) => s.status) || {};
   return (
     <AuthFrame footer={<><span /><a href={LINKS.docs} target="_blank" rel="noreferrer">Documentation</a></>}>
       <A.Mark tile size={64} className="auth-mark" />
       <h1 className="display auth-title">Welcome to APM</h1>
-      <p className="auth-sub">One encrypted vault for every secret you have. It lives on this Mac, and only you can open it.</p>
+      <p className="auth-sub">{U.os("One encrypted vault for every secret you have. It lives on this Mac, and only you can open it.")}</p>
       <div className="welcome-choices">
         <A.ChoiceTile variant="list" arrow icon="plus" title="Create a new vault" description="Set a master password and pick how hard the key is to crack." onClick={onCreate} />
-        <A.ChoiceTile variant="list" arrow icon="folder-open" title="Open an existing vault" description="Choose a vault.dat made by pm or another Mac." onClick={onOpen} />
+        <A.ChoiceTile variant="list" arrow icon="folder-open" title="Open an existing vault" description={U.os("Choose a vault.dat made by pm or another Mac.")} onClick={onOpen} />
+        {onAccount && <A.ChoiceTile variant="list" arrow icon="cloud" title="Sign in to your APM account" description="Get your vault from a device that already syncs." onClick={onAccount} />}
       </div>
       {onBack && <button type="button" className="auth-link" onClick={onBack}><A.Icon name="arrow-left" size={14} />Back to {onBack.label || "your vault"}</button>}
     </AuthFrame>
@@ -205,10 +206,10 @@ export function Setup({ onCancel }) {
   const body = [
     <div className="stack-20" key="pw">
       <NewPasswordFields value={pw} confirm={pw2} onValue={setPw} onConfirm={setPw2} autoFocus />
-      <A.Callout tone="warning" title="APM cannot reset this password">It never leaves this Mac and is never stored. Set up recovery after the vault is created so you have a way back in.</A.Callout>
+      <A.Callout tone="warning" title="APM cannot reset this password">{U.os("It never leaves this Mac and is never stored. Set up recovery after the vault is created so you have a way back in.")}</A.Callout>
     </div>,
     <div className="stack-20" key="sec">
-      <div className="hw"><A.Icon name="cpu" size={16} /><span>This Mac has <b>{cores} cores</b> and <b>{ram} GB</b> of memory, so APM recommends <b>{PROFILES[rec].name}</b>.</span></div>
+      <div className="hw"><A.Icon name="cpu" size={16} /><span>{U.os("This Mac has ")}<b>{cores} cores</b> and <b>{ram} GB</b> of memory, so APM recommends <b>{PROFILES[rec].name}</b>.</span></div>
       <A.ChoiceGroup columns={1} label="Encryption profile">
         {["standard", "hardened", "paranoid"].map((id) => { const p = PROFILES[id]; return (
           <A.ChoiceTile variant="list" key={id} selected={profile === id} onClick={() => { setProfile(id); setCipher(p.cipher); }} icon={id === "standard" ? "shield" : id === "hardened" ? "shield-check" : "lock-keyhole"} title={p.name} badge={id === rec ? <A.Badge tone="accent" size="sm">Recommended</A.Badge> : null} description={p.blurb} meta={describe(p) + " · unlock " + p.unlock} />
@@ -246,8 +247,8 @@ export function Setup({ onCancel }) {
     </div>,
     <div className="stack-20" key="unlock">
       <A.FieldGroup>
-        <A.SettingRow icon="fingerprint" title="Unlock with Touch ID" description={tidAvailable ? "Stores your master password in the macOS Keychain, protected by your fingerprint." : "Touch ID is not available on this Mac."}>
-          <A.Switch checked={touchId && tidAvailable} onChange={setTouchId} label="Unlock with Touch ID" disabled={!tidAvailable} />
+        <A.SettingRow icon="fingerprint" title={U.os("Unlock with Touch ID")} description={tidAvailable ? U.os("Stores your master password in the macOS Keychain, protected by your fingerprint.") : U.os("Touch ID is not available on this Mac.")}>
+          <A.Switch checked={touchId && tidAvailable} onChange={setTouchId} label={U.os("Unlock with Touch ID")} disabled={!tidAvailable} />
         </A.SettingRow>
         <A.SettingRow icon="clock" title="Session length" description="How long an unlock lasts, even while you are active.">
           <A.Select size="sm" value={timeout} onChange={setTimeoutV} options={[{ value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }, { value: "240", label: "4 hours" }, { value: "720", label: "12 hours" }]} />
@@ -256,7 +257,7 @@ export function Setup({ onCancel }) {
           <A.Select size="sm" value={inactivity} onChange={setInactivity} options={[{ value: "1", label: "1 minute" }, { value: "5", label: "5 minutes" }, { value: "15", label: "15 minutes" }, { value: "30", label: "30 minutes" }]} />
         </A.SettingRow>
       </A.FieldGroup>
-      <p className="help">APM also locks when your Mac sleeps or the screen locks. Change that in Settings, Security.</p>
+      <p className="help">{U.os("APM also locks when your Mac sleeps or the screen locks. Change that in Settings, Security.")}</p>
     </div>,
     <div className="stack-20" key="review">
       <A.FieldGroup>
@@ -265,7 +266,7 @@ export function Setup({ onCancel }) {
           <A.KeyValue label="Profile">{profile === "custom" ? "Custom" : P.name} <span className="muted">· {describe(P)}</span></A.KeyValue>
           <A.KeyValue label="Cipher" mono>{chosenCipher}</A.KeyValue>
           <A.KeyValue label="Spaces">{["Default"].concat(spaces).join(", ")}</A.KeyValue>
-          <A.KeyValue label="Touch ID">{touchId && tidAvailable ? "On" : "Off"}</A.KeyValue>
+          <A.KeyValue label={U.os("Touch ID")}>{touchId && tidAvailable ? "On" : "Off"}</A.KeyValue>
           <A.KeyValue label="Lock">{"After " + inactivity + " min idle, " + (Number(timeout) >= 60 ? Number(timeout) / 60 + " h" : timeout + " min") + " max"}</A.KeyValue>
         </A.KeyValueList>
       </A.FieldGroup>
@@ -355,7 +356,7 @@ export function Setup({ onCancel }) {
             </li>
           ))}
         </ol>
-        <p className="setup-note nodrag"><A.Icon name="hard-drive" size={13} />Everything stays on this Mac.</p>
+        <p className="setup-note nodrag"><A.Icon name="hard-drive" size={13} />{U.os("Everything stays on this Mac.")}</p>
       </aside>
       <main className="setup-main">
         <div className="setup-body" key={step}>
@@ -485,9 +486,9 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
       return;
     }
     if (r.code === "cooldown" || r.code === "recovery_required") { touchHeld.current = true; failed({ error: r.code === "cooldown" ? "cooldown" : "recovery", wait: Math.ceil(Number(r.data && r.data.wait) || 0), failures: Number(r.data && r.data.failures) || 0, message: r.message }); return; }
-    if (inline) touchHeld.current = true;
-    else if (auto && r.code === "touchid_failed") return;
-    setError(r.code === "touchid_failed" ? (inline ? "Touch ID did not recognise that fingerprint. Enter your master password." : "Touch ID was cancelled. Enter your master password.") : r.message);
+    if (inline || U.mobile) touchHeld.current = true;
+    if (!inline && auto && r.code === "touchid_failed") return;
+    setError(r.code === "touchid_failed" ? (inline ? U.os("Touch ID did not recognise that fingerprint. Enter your master password.") : U.os("Touch ID was cancelled. Enter your master password.")) : r.message);
   };
   // Inline Touch ID tells the app where the glyph goes: over the button's
   // fingerprint icon, followed every frame so it tracks layout changes.
@@ -513,6 +514,14 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
   React.useEffect(() => {
     if (inline === null || !info.touchId) return;
     if (!inline) {
+      // A phone offers biometrics every time the lock screen shows, and again
+      // when the app comes back to the front.
+      if (U.mobile) {
+        const arm = () => { if (document.visibilityState === "visible" && !touchHeld.current) touch(true); };
+        arm();
+        document.addEventListener("visibilitychange", arm);
+        return () => document.removeEventListener("visibilitychange", arm);
+      }
       if (autoTouchTried || session.lockedAt) return;
       autoTouchTried = true;
       touch(true);
@@ -523,7 +532,7 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
     window.addEventListener("focus", arm);
     return () => window.removeEventListener("focus", arm);
   }, [inline, info.touchId]);
-  const idle = session.lockedAt ? (session.lockReason === "idle" ? "Locked after a period of inactivity" : session.lockReason === "sleep" ? "Locked when your Mac went to sleep" : session.lockReason === "expired" ? "Locked when the session ended" : session.lockReason === "Locked from the browser" ? "Locked from the browser" : "Locked " + U.agoLong(session.lockedAt)) : "Locked";
+  const idle = session.lockedAt ? (session.lockReason === "idle" ? "Locked after a period of inactivity" : session.lockReason === "sleep" ? U.os("Locked when your Mac went to sleep") : session.lockReason === "expired" ? "Locked when the session ended" : session.lockReason === "Locked from the browser" ? "Locked from the browser" : "Locked " + U.agoLong(session.lockedAt)) : "Locked";
   const unlockMs = P.memory >= 512 ? 1500 : P.memory >= 256 ? 1100 : 750;
   return (
     <AuthFrame footer={<>
@@ -543,7 +552,7 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
             : <A.PasswordInput value={pw} onChange={(v) => { setPw(v); if (error && !wait) setError(null); }} onSubmit={submit} error={error} busy={phase === "deriving" || phase === "open"} disabled={wait > 0} autoFocus shakeKey={shake} />}
           {info.touchId && <>
             <div className="lock-or">or</div>
-            <A.Button ref={touchBtn} variant="secondary" size="lg" block icon="fingerprint" className={cx("lock-touch", phase === "touch" && "is-scanning", glyph && "has-glyph")} onClick={() => touch(false)} disabled={phase === "deriving" || phase === "open" || wait > 0 || !!needsRecovery}>{phase === "touch" ? "Touch the sensor" : "Unlock with Touch ID"}</A.Button>
+            <A.Button ref={touchBtn} variant="secondary" size="lg" block icon="fingerprint" className={cx("lock-touch", phase === "touch" && "is-scanning", glyph && "has-glyph")} onClick={() => touch(false)} disabled={phase === "deriving" || phase === "open" || wait > 0 || !!needsRecovery}>{phase === "touch" ? "Touch the sensor" : U.os("Unlock with Touch ID")}</A.Button>
           </>}
         </div>
         {phase === "deriving" || phase === "open" ? (
@@ -551,7 +560,8 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
         ) : wait > 0 ? (
           <div className="lock-idle is-warning"><A.Icon name="clock" size={13} /><span aria-hidden="true">Try again in {clock(wait)}</span></div>
         ) : (
-          <div className="lock-idle"><A.Icon name="clock" size={13} />{ro ? "Will open read-only for 15 minutes" : idle}</div>
+          !ro && info.account ? <div className="lock-idle lock-account" title={(info.account.name ? info.account.name + " · " : "") + info.account.email}><A.Avatar name={info.account.name || info.account.email} src={info.account.image} size={16} /><span>Signed in as {info.account.email}</span></div>
+            : <div className="lock-idle"><A.Icon name="clock" size={13} />{ro ? "Will open read-only for 15 minutes" : idle}</div>
         )}
         {failures >= 3 && !needsRecovery && phase !== "open" && <p className="lock-hint">Each wait gets longer after more wrong passwords. <A.Button variant="link" onClick={onRecover}>Forgot your password?</A.Button></p>}
         <span className="apm-sr" role="status" aria-live="polite">{said}</span>
@@ -619,7 +629,7 @@ export function Recovery({ onDone, onCancel }) {
       <div className="rec-head">
         <span className="rec-icon"><A.Icon name="life-buoy" size={20} /></span>
         <h1 className="title-1">{done ? "You are back in" : "Recover your vault"}</h1>
-        <p className="auth-sub">{done ? "Your master password has been reset. Update Touch ID in Settings, Security if you use it." : mode === "key" ? "Prove it is you with your recovery email, recovery key and a second factor." : "Combine " + r.quorum.threshold + " of your " + r.quorum.shares + " trustee shares."}</p>
+        <p className="auth-sub">{done ? U.os("Your master password has been reset. Update Touch ID in Settings, Security if you use it.") : mode === "key" ? "Prove it is you with your recovery email, recovery key and a second factor." : "Combine " + r.quorum.threshold + " of your " + r.quorum.shares + " trustee shares."}</p>
       </div>
       {!done && <A.Stepper layout="spread" items={steps} value={steps[idx]} />}
       {done ? (

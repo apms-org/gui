@@ -1,3 +1,4 @@
+import U from "./util.js";
 import { ui } from "./ui.js";
 import { titleOf } from "./types.js";
 
@@ -24,6 +25,10 @@ const S = {
   seen: null,
   failedSince: null,
   busy: {},
+  // APM Sync. Stays empty, and nothing about it shows, until you sign in.
+  // prompts: devices asking to join, shown one at a time over any view.
+  // dismissed: closed without a decision; they come back on the next unlock.
+  account: { supported: null, status: null, devices: [], prompts: [], dismissed: [], keysChanged: false },
   v: 0
 };
 const emit = () => { S.v++; listeners.forEach((l) => l()); };
@@ -112,6 +117,17 @@ function saveVaultPrefs(patch) {
   const path = vaultPath();
   if (!path) return;
   store.savePrefs({ vaults: Object.assign({}, S.prefs.vaults, { [path]: Object.assign({}, vaultPrefs(), patch) }) });
+}
+
+// The unlock screen names the signed-in account, so keep who it is with the
+// vault's other lock-screen details (the account lives inside the vault).
+function rememberAccount(st) {
+  const cur = vaultPrefs().account || null;
+  if (!st.signedIn) { if (cur) saveVaultPrefs({ account: null }); return; }
+  const image = st.profile.image && st.profile.image.length <= 300000 ? st.profile.image : null;
+  const next = { email: st.email, name: st.profile.name || "", image };
+  if (cur && cur.email === next.email && cur.name === next.name && cur.image === next.image) return;
+  saveVaultPrefs({ account: next });
 }
 
 function setDisk(snap) {
@@ -221,7 +237,7 @@ A.boot = async () => {
     S.failedSince = (d && d.failedSince) || null;
     const failed = !!(S.failedSince && Number(S.failedSince.count) > 0);
     A.enter();
-    if (!failed) ui.toast({ title: "Unlocked from the browser", description: d && d.via === "browser-touchid" ? "With Touch ID" : null, tone: "neutral", icon: "lock-open" });
+    if (!failed) ui.toast({ title: "Unlocked from the browser", description: d && d.via === "browser-touchid" ? U.os("With Touch ID") : null, tone: "neutral", icon: "lock-open" });
   });
   api.on("bridge.pair", (d) => { const p = normPair(d); if (!p) return; S.pair = p; emit(); });
   api.on("bridge.pairDone", (d) => { if (d && d.id) endPair(String(d.id), d.status); });
@@ -242,13 +258,14 @@ A.boot = async () => {
   });
   api.on("backend.exit", (d) => { S.phase = "fatal"; S.fatal = "The APM backend stopped" + (d && d.message ? ": " + d.message : ".") + " Restart the app."; S.disk = null; S.session = freshSession(); emit(); });
   api.on("power", (d) => { const st = S.disk && S.disk.settings; if (!S.session.unlocked || !st) return; if (st.lockOnSleep && d && (d.state === "suspend" || d.state === "lock-screen")) A.lock("sleep"); });
+  accountEvents();
 };
 
 A.refreshStatus = async () => { try { S.status = await call("vault.status"); emit(); } catch (e) {} return S.status; };
 A.hasVault = () => !!(S.status && S.status.exists);
 A.lockInfo = () => {
   const st = S.status || {}; const cached = (S.prefs.vaults || {})[st.path] || {};
-  return { name: cached.name || "Your vault", count: cached.count, path: st.path || "", profile: st.profile || null, touchId: !!(st.touchId && st.touchId.configured && st.touchId.available), recovery: st.recovery || {}, size: st.size || 0, modified: st.modified || 0 };
+  return { name: cached.name || "Your vault", count: cached.count, path: st.path || "", profile: st.profile || null, touchId: !!(st.touchId && st.touchId.configured && st.touchId.available), account: cached.account || null, recovery: st.recovery || {}, size: st.size || 0, modified: st.modified || 0 };
 };
 
 A.createVault = async (o) => {
@@ -367,7 +384,7 @@ A.saveItemFile = async (id, name) => {
   const path = await api.dialog.save({ title: "Save a copy", defaultPath: name || "file" });
   if (!path) return { ok: false, cancelled: true };
   const r = await run("item.saveFile", { id, path });
-  if (r.ok) ui.toast({ title: "Saved " + path.split(/[\\/]/).pop(), icon: "download", action: { label: "Show", onClick: () => api.shell.showItemInFolder(path) } });
+  if (r.ok) ui.toast({ title: "Saved " + path.split(/[\\/]/).pop(), icon: "download", action: U.mobile ? undefined : { label: "Show", onClick: () => api.shell.showItemInFolder(path) } });
   return r;
 };
 A.importItems = async (items) => run("item.import", { items: items.map((x) => ({ type: x.type, space: x.space || "", f: x.f })) });
@@ -393,7 +410,7 @@ A.changePassword = async (current, next) => {
 A.touchIdSet = async (on, password) => {
   const r = await run("security.touchId", { on: !!on, password: password || "" }, { quiet: true });
   if (!r.ok && r.code === "wrong_password") return { ok: false, error: "That is not your master password." };
-  if (!r.ok && r.code === "touchid_unavailable") return { ok: false, error: "Touch ID is not available on this Mac." };
+  if (!r.ok && r.code === "touchid_unavailable") return { ok: false, error: U.os("Touch ID is not available on this Mac.") };
   await A.refreshStatus();
   return r;
 };
@@ -404,6 +421,10 @@ A.recoveryEmailVerify = (code) => run("recovery.email.verify", { code }, { quiet
 A.newRecoveryKey = async () => { const r = await run("recovery.key.create"); return r.ok ? r.key : null; };
 A.newCodes = async (count) => { const r = await run("recovery.codes.generate", { count }); return r.ok ? r.codes : null; };
 A.recoveryPasskey = (on) => run(on ? "recovery.passkey.register" : "recovery.passkey.remove", {}, { quiet: true });
+// Stops a registration waiting in the browser. The engine's method name lives
+// here only; an engine without it just lets the browser page time out.
+const PASSKEY_CANCEL = "recovery.passkey.cancel";
+A.recoveryPasskeyCancel = () => run(PASSKEY_CANCEL, {}, { quiet: true });
 A.newQuorum = (threshold, shares, key) => run("recovery.quorum.setup", { threshold, shares, key: key || "" }, { quiet: true });
 A.resetRecovery = () => run("recovery.reset");
 
@@ -494,7 +515,7 @@ A.backup = async () => {
   const path = await api.dialog.save({ title: "Save an encrypted backup", defaultPath: name, filters: [{ name: "APM vault", extensions: ["dat"] }] });
   if (!path) return { ok: false, cancelled: true };
   const r = await run("vault.backup", { path });
-  if (r.ok) ui.toast({ title: "Backup saved", description: path.split(/[\\/]/).pop(), icon: "download", action: { label: "Show", onClick: () => api.shell.showItemInFolder(path) } });
+  if (r.ok) ui.toast({ title: "Backup saved", description: path.split(/[\\/]/).pop(), icon: "download", action: U.mobile ? undefined : { label: "Show", onClick: () => api.shell.showItemInFolder(path) } });
   return r;
 };
 A.cleanupScan = () => run("cleanup.scan", {}, { quiet: true });
@@ -528,3 +549,277 @@ A.copyValue = (text, clearAfter) => {
 };
 
 export function audit(action, details) { A.audit(action, details); }
+
+// APM Sync (server/api/PROTOCOL.md, "Desktop RPC"). Optional and off by
+// default: pm makes no network call and the app shows nothing but the
+// Settings page until you sign in. pm does the crypto and the sync loop; the
+// app shows its state and passes your choices on.
+const SYNC_STATES = ["off", "idle", "syncing", "offline", "error"];
+const DEVICE_STATES = ["approved", "pending", "revoked"];
+export const parseTime = (t) => { if (!t) return 0; if (typeof t === "number") return toMs(t); const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
+const wordsOf = (w) => (Array.isArray(w) ? w : String(w || "").split(/[\s,]+/)).map((x) => String(x).trim()).filter(Boolean);
+export function normDevice(d) {
+  const x = d || {};
+  return { id: String(x.id || ""), name: String(x.name || ""), platform: String(x.platform || ""), status: DEVICE_STATES.includes(x.status) ? x.status : "approved", words: wordsOf(x.words), createdAt: parseTime(x.createdAt), lastSeen: parseTime(x.lastSeen) };
+}
+const normProfile = (p) => ({ name: String((p && p.name) || "").trim(), image: p && typeof p.image === "string" && /^data:image\/|^https?:/.test(p.image) ? p.image : null });
+// Present only while syncing. total 0 means pm doesn't know the count yet.
+function normProgress(p) {
+  if (!p || typeof p !== "object") return null;
+  const total = Math.max(0, Math.floor(Number(p.total) || 0));
+  return { phase: p.phase === "push" ? "push" : "pull", done: Math.min(Math.max(0, Math.floor(Number(p.done) || 0)), total || Infinity), total };
+}
+export function normAccount(st) {
+  const x = st || {};
+  const sy = x.sync || {};
+  return {
+    signedIn: !!x.signedIn,
+    email: String(x.email || ""),
+    device: x.device ? normDevice(x.device) : null,
+    needsEmailVerification: !!x.needsEmailVerification,
+    keysChanged: !!x.keysChanged,
+    locked: !!x.locked,
+    server: String(x.server || ""),
+    profile: normProfile(x.profile),
+    sync: { enabled: !!sy.enabled, state: SYNC_STATES.includes(sy.state) ? sy.state : sy.enabled ? "idle" : "off", lastSync: parseTime(sy.lastSync), error: String(sy.error || ""), progress: normProgress(sy.progress) }
+  };
+}
+// A result is the status itself, or carries it as `status`.
+const statusIn = (r) => (r && r.status && typeof r.status === "object" ? r.status : r && r.signedIn !== undefined ? r : null);
+
+function setAccount(st) {
+  if (!st) return;
+  const prev = S.account.status;
+  const next = normAccount(st);
+  // A locked vault knows nothing about the account: keep what we had.
+  if (next.locked) { if (!S.account.locked || S.account.supported !== true) { S.account = Object.assign({}, S.account, { supported: true, locked: true }); emit(); } return; }
+  // pm keeps keysChanged until account.updatePassword, so it survives a restart.
+  S.account = Object.assign({}, S.account, { supported: true, locked: false, status: next, keysChanged: next.keysChanged });
+  rememberAccount(next);
+  if (!next.signedIn) S.account = Object.assign({}, S.account, { devices: [], prompts: [], dismissed: [], keysChanged: false });
+  else if (next.device && next.device.status === "approved") askNotifyPermission();
+  // Signed out without asking: another device revoked this one.
+  if (prev && prev.signedIn && !next.signedIn && !accountLeaving) ui.toast({ title: "Signed out of your APM account", description: "This device was removed from the account. The vault on it stays.", tone: "neutral", icon: "log-out", duration: 6000 });
+  if (S.session.unlocked && prev && prev.device && prev.device.status === "pending" && next.device && next.device.status === "approved") ui.toast({ title: "This device can sync now", icon: "circle-check" });
+  emit();
+}
+let accountLeaving = false;
+
+// What the sidebar and Settings show: null when signed out.
+export function syncView(acc) {
+  const st = acc && acc.status;
+  if (!st || !st.signedIn) return null;
+  if (acc.keysChanged) return { state: "password" };
+  if (st.device && st.device.status === "pending") return { state: "pending" };
+  if (st.needsEmailVerification) return { state: "pending", word: "Verify your email" };
+  if (!st.sync.enabled) return { state: "off" };
+  return { state: st.sync.state, lastSync: st.sync.lastSync, error: st.sync.error, progress: st.sync.state === "syncing" ? st.sync.progress : null };
+}
+
+// An older pm has no account methods at all ("Unknown method account.status.").
+// A pm without a sign-in server also says unsupported; that message is shown as it is.
+const olderPm = (code, message) => code === "unsupported" && /unknown method/i.test(String(message || ""));
+async function acct(method, params) {
+  const r = await run(method, params, { quiet: true });
+  if (r.ok) setAccount(statusIn(r));
+  else if (olderPm(r.code, r.message)) { S.account = Object.assign({}, S.account, { supported: false }); r.error = "This version of pm doesn't have APM Sync yet. Update APM and try again."; emit(); }
+  else if (r.message) r.error = r.message;
+  return r;
+}
+
+A.accountStatus = async () => {
+  try { setAccount(statusIn(await call("account.status"))); }
+  catch (e) { if (e && olderPm(e.code, e.message)) { S.account = Object.assign({}, S.account, { supported: false }); emit(); } }
+  return S.account.status;
+};
+A.signUp = (email) => acct("account.signUp", { email: String(email || "").trim() });
+A.signIn = (email) => acct("account.signIn", { email: String(email || "").trim() });
+// Welcome, no vault yet: pm signs in, waits for approval, makes the vault with
+// the same master password and pulls. It answers when all of that is done;
+// account.changed and sync.changed report the steps in between.
+A.signInNew = (email, password, path) => acct("account.signInNew", Object.assign({ email: String(email || "").trim(), password: String(password || "") }, path ? { path: String(path) } : {}));
+// name and image are optional; image null removes the photo.
+A.updateProfile = (patch) => {
+  const p = {};
+  if (patch && patch.name !== undefined) p.name = String(patch.name || "").trim();
+  if (patch && patch.image !== undefined) p.image = patch.image || null;
+  return acct("account.updateProfile", p);
+};
+A.finishSignInNew = async () => {
+  await A.refreshStatus();
+  try { if (!S.disk) await loadSnapshot(); } catch (e) {}
+  if (S.disk) A.enter();
+  return !!S.disk;
+};
+A.signOut = async () => { accountLeaving = true; const r = await acct("account.signOut"); accountLeaving = false; if (r.ok) ui.toast({ title: "Signed out of your APM account", description: "The vault on this device stays.", tone: "neutral", icon: "log-out" }); return r; };
+A.deleteAccount = async () => { accountLeaving = true; const r = await acct("account.delete"); accountLeaving = false; if (r.ok) ui.toast({ title: "Account deleted", description: "The vault on this device stays.", tone: "neutral", icon: "trash-2" }); return r; };
+A.updatePassword = async (password) => {
+  const r = await acct("account.updatePassword", { password: String(password || "") });
+  if (r.ok) { S.account = Object.assign({}, S.account, { keysChanged: false }); emit(); }
+  else if (r.code === "wrong_password") r.error = "That isn't the new master password. Try again.";
+  return r;
+};
+// sync.now answers with the status even when the sync fails; the failure is
+// in status.sync.error.
+A.syncNow = () => acct("sync.now");
+// Sign-up email: Neon Auth sends a 6-digit code.
+A.verifyEmail = async (code) => {
+  const r = await acct("account.verifyEmail", { code: String(code || "").replace(/\D/g, "") });
+  if (!r.ok && r.code === "code_expired" && !r.message) r.error = "That code expired. Send a new one.";
+  return r;
+};
+A.resendVerification = async () => {
+  const r = await run("account.resendVerification", {}, { quiet: true });
+  if (r.ok) setAccount(statusIn(r));
+  else if (r.message) r.error = r.message;
+  r.retryAfter = Math.max(0, Number(r.data && r.data.retryAfter) || 0);
+  return r;
+};
+A.syncEnabled = (on) => acct("sync.setEnabled", { enabled: !!on });
+
+A.devicesList = async () => {
+  const r = await run("devices.list", {}, { quiet: true });
+  if (r.ok) {
+    const devices = arr(r.devices).map(normDevice);
+    const waiting = devices.filter((d) => d.status === "pending" && !isMe(d.id));
+    // Keep the queue in step with the list: requests decided elsewhere go,
+    // ones missed while away (asleep, locked, closed) join.
+    const prompts = S.account.prompts.filter((p) => waiting.some((d) => d.id === p.id))
+      .concat(waiting.filter((d) => !S.account.prompts.some((p) => p.id === d.id) && !S.account.dismissed.includes(d.id)));
+    S.account = Object.assign({}, S.account, { devices, prompts });
+    emit();
+  }
+  return r;
+};
+const isMe = (id) => { const me = S.account.status && S.account.status.device; return !!(me && me.id === id); };
+// Devices asking to join, whether their prompt is queued or was closed.
+export function pendingRequests(acc) {
+  const a = acc || S.account;
+  const out = a.prompts.slice();
+  for (const d of a.devices) if (d.status === "pending" && !out.some((x) => x.id === d.id) && !(a.status && a.status.device && a.status.device.id === d.id)) out.push(d);
+  return out;
+}
+// The account's device list follows the events too, so a closed prompt still
+// counts as waiting before the list is fetched again.
+function noteDevice(dev) {
+  const devices = S.account.devices.filter((x) => x.id !== dev.id).concat([dev]);
+  S.account = Object.assign({}, S.account, { devices });
+}
+function forgetDevice(id) {
+  S.account = Object.assign({}, S.account, { devices: S.account.devices.filter((x) => !(x.id === id && x.status === "pending")) });
+}
+function queuePrompt(dev) {
+  if (!dev || !dev.id || isMe(dev.id)) return;
+  noteDevice(dev);
+  if (S.account.dismissed.includes(dev.id)) { emit(); return; }
+  const i = S.account.prompts.findIndex((x) => x.id === dev.id);
+  const prompts = S.account.prompts.slice();
+  if (i >= 0) prompts[i] = dev; else prompts.push(dev);
+  S.account = Object.assign({}, S.account, { prompts });
+  emit();
+}
+
+// Phones post the OS notification from the page (the desktop app's main
+// process does its own). Once per device; never the words.
+const notified = new Set();
+const PLATFORM_LABELS = { macos: "macOS", darwin: "macOS", windows: "Windows", win32: "Windows", linux: "Linux", android: "Android", ios: "iOS" };
+export function signInNotice(dev, locked) {
+  const label = PLATFORM_LABELS[String(dev.platform || "").toLowerCase()];
+  const who = (dev.name || "A new device") + (label ? " (" + label + ")" : "");
+  return { title: "New sign-in request", body: who + " wants to sync with your APM account." + (locked ? " Unlock APM to review it." : "") };
+}
+function phoneNotify(dev, locked) {
+  const phone = api && api.android;
+  if (!phone || !phone.notifySignIn || notified.has(dev.id)) return;
+  notified.add(dev.id);
+  const n = signInNotice(dev, locked);
+  phone.notifySignIn({ id: dev.id, title: n.title, body: n.body }).catch(() => {});
+}
+function phoneUnnotify(id) {
+  const phone = api && api.android;
+  if (phone && phone.cancelSignIn) phone.cancelSignIn(String(id)).catch(() => {});
+}
+let notifyAsked = false;
+function askNotifyPermission() {
+  const phone = api && api.android;
+  if (notifyAsked || !phone || !phone.requestNotifications) return;
+  notifyAsked = true;
+  phone.requestNotifications().catch(() => {});
+}
+const deviceName = (id) => { const d = S.account.devices.concat(S.account.prompts).find((x) => x.id === id); return (d && d.name) || "The device"; };
+const dropPrompt = (id) => { S.account = Object.assign({}, S.account, { prompts: S.account.prompts.filter((x) => x.id !== id), dismissed: S.account.dismissed.filter((x) => x !== id) }); emit(); phoneUnnotify(id); };
+async function decide(method, id, done) {
+  const name = deviceName(id);
+  const r = await run(method, { id: String(id) }, { quiet: true });
+  // Gone already: someone decided on another device, or it expired.
+  if (r.ok || r.code === "not_found") { dropPrompt(id); A.devicesList(); }
+  if (r.ok) ui.toast(done(name));
+  else if (r.message) r.error = r.message;
+  return r;
+}
+A.deviceApprove = (id) => decide("devices.approve", id, (n) => ({ title: "Approved " + n, description: "It can sync this vault now.", icon: "circle-check" }));
+A.deviceDeny = (id) => decide("devices.deny", id, (n) => ({ title: "Denied " + n, description: "It was not added to your account.", tone: "neutral", icon: "circle-x" }));
+A.deviceRevoke = (id) => decide("devices.revoke", id, (n) => ({ title: "Revoked " + n, description: "It signs out the next time it connects.", tone: "neutral", icon: "log-out" }));
+// Closing a prompt is not a denial: the request stays, and its prompt comes
+// back on the next unlock or from the sidebar.
+A.dismissPrompt = (id) => { S.account = Object.assign({}, S.account, { prompts: S.account.prompts.filter((x) => x.id !== id), dismissed: S.account.dismissed.concat(S.account.dismissed.includes(id) ? [] : [id]) }); emit(); };
+// Shows the prompts again: every waiting request, or just id (a tapped
+// notification). Locked, they open after unlock.
+A.reviewPending = (id) => {
+  const ids = id ? [String(id)] : pendingRequests().map((d) => d.id);
+  S.account = Object.assign({}, S.account, { dismissed: S.account.dismissed.filter((x) => !ids.includes(x)) });
+  for (const d of pendingRequests()) if (ids.includes(d.id)) queuePrompt(d);
+  emit();
+  if (S.session.unlocked && S.account.status && S.account.status.signedIn) return A.devicesList();
+  return Promise.resolve({ ok: true });
+};
+
+A.linkCreate = async () => {
+  const r = await run("link.create", {}, { quiet: true });
+  if (!r.ok) { if (r.message) r.error = r.message; return r; }
+  return { ok: true, payload: String(r.payload || ""), code: String(r.code || ""), expiresAt: parseTime(r.expiresAt) };
+};
+// A link payload is apm-link:1:<base64url(email)>:<code>.
+export function parseLink(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/^apm-link:1:([A-Za-z0-9_-]+={0,2}):(\S+)$/i);
+  if (!m) return null;
+  let email = "";
+  try { const b = m[1].replace(/-/g, "+").replace(/_/g, "/"); email = decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4)))); } catch (e) { email = ""; }
+  return { payload: t, email, code: m[2] };
+}
+A.linkRedeem = (text) => { const t = String(text || "").trim(); return acct("link.redeem", parseLink(t) ? { payload: t } : { code: t.replace(/\s+/g, "") }); };
+A.emailCode = async () => { const r = await run("device.emailCode", {}, { quiet: true }); if (!r.ok && r.message) r.error = r.message; r.retryAfter = Math.max(0, Number(r.data && r.data.retryAfter) || 0); return r; };
+A.verifyCode = (code) => acct("device.verify", { code: String(code || "").replace(/\D/g, "") });
+
+function accountEvents() {
+  api.on("account.changed", (d) => setAccount(statusIn(d)));
+  api.on("sync.changed", (d) => setAccount(statusIn(d)));
+  // pm reports a request when it arrives, and again whenever it catches up
+  // (unlock, a reconnected stream). Each device is queued once.
+  api.on("device.pending", (d) => {
+    const raw = d && d.device;
+    if (!raw || (raw.status && raw.status !== "pending")) return;
+    const dev = Object.assign(normDevice(raw), { status: "pending" });
+    if (!dev.id || isMe(dev.id)) return;
+    phoneNotify(dev, !!(d.locked || !S.session.unlocked));
+    queuePrompt(dev);
+  });
+  // Another device approved or denied it.
+  api.on("device.decided", (d) => { if (d && d.id) { forgetDevice(String(d.id)); dropPrompt(String(d.id)); if (S.session.unlocked) A.devicesList(); } });
+  // A tapped notification (desktop or phone).
+  api.on("sync.review", (d) => { A.reviewPending(d && d.id ? String(d.id) : null); });
+  api.on("keys.changed", () => { S.account = Object.assign({}, S.account, { keysChanged: true }); emit(); });
+  // Status is read once at start and again on every unlock. Reading it makes
+  // no network call, so a signed-out vault stays offline.
+  let was = null;
+  // Each unlock also brings back closed prompts and lists the account's
+  // devices, for requests made while this device was locked or closed.
+  listeners.add(() => {
+    const u = S.session.unlocked; if (u === was) return; was = u;
+    if (!u) return;
+    if (S.account.dismissed.length) { S.account = Object.assign({}, S.account, { dismissed: [] }); emit(); }
+    A.accountStatus().then((st) => { if (st && st.signedIn && st.device && st.device.status === "approved" && S.session.unlocked) A.devicesList(); });
+  });
+  A.accountStatus();
+}

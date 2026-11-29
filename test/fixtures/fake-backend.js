@@ -14,6 +14,11 @@ const bridgeInfo = () => ({ token: "f".repeat(64), port: 41517, running: true, l
 const mcp = { policy: null, assistants: [{ id: "a1", name: "Claude Code", perms: ["list_vault"], bypass: "ask", bypassUntil: 0 }] };
 const snapshot = () => ({ meta: { name: "Fake vault", path: "/tmp/x.dat" }, items: [], bridge: bridgeInfo(), mcp: mcp.policy ? { policy: mcp.policy, assistants: mcp.assistants, tx: [] } : { assistants: [{ id: "a1", name: "Claude Code", perms: ["list_vault"] }], tx: [{ id: "t1", op: "add_entry", status: "pending" }] } });
 
+const acct = { signedIn: false, email: "", status: "approved", verify: false, keys: false, resent: 0, enabled: true, last: null, profile: { name: "", image: null }, lastProfile: null, devices: [{ id: "me", name: "MacBook Pro", platform: "darwin", status: "approved", lastSeen: "2030-01-01T00:00:00Z" }] };
+const acctStatus = () => acct.signedIn
+  ? { signedIn: true, email: acct.email, device: { id: "me", name: "MacBook Pro", status: acct.status, words: acct.status === "pending" ? "harbor velvet candle orbit" : undefined }, needsEmailVerification: acct.verify, keysChanged: acct.keys || undefined, profile: acct.profile, sync: { enabled: acct.enabled, state: acct.enabled ? "idle" : "off", lastSync: 1893456000000 }, server: "https://apm.example" }
+  : { signedIn: false, sync: { enabled: false, state: "off" }, server: "https://apm.example" };
+
 process.stderr.write("fake backend ready " + process.argv.slice(2).join(" ") + "\n");
 
 function handle(msg) {
@@ -90,6 +95,39 @@ function handle(msg) {
     a.bypassUntil = params.mode === "hour" ? Date.now() + 3600000 : 0;
     return out({ id, result: { assistant: a, snapshot: snapshot() } });
   }
+  // APM Sync (server/api/PROTOCOL.md, "Desktop RPC").
+  if (method === "account.status") return out({ id, result: acctStatus() });
+  if (method === "account.signIn" || method === "account.signUp") {
+    if (params.email === "other@example.com") return out({ id, error: { code: "wrong_password", message: "This account uses a different master password." } });
+    if (params.email === "noauth@example.com") return out({ id, error: { code: "unsupported", message: "APM Sync sign-in is not set up in this build. Set APM_AUTH_URL to your Neon Auth URL." } });
+    Object.assign(acct, { signedIn: true, email: params.email, status: method === "account.signUp" ? "approved" : "pending", verify: method === "account.signUp" });
+    return out({ id, result: acctStatus() });
+  }
+  if (method === "account.signOut" || method === "account.delete") { Object.assign(acct, { signedIn: false, email: "", status: "approved", verify: false }); return out({ id, result: acctStatus() }); }
+  if (method === "account.updatePassword") { if (params.password === "bad") return out({ id, error: { code: "wrong_password", message: "wrong" } }); acct.keys = false; return out({ id, result: acctStatus() }); }
+  if (method === "account.verifyEmail") { if (params.code !== "123456") return out({ id, error: { code: "invalid_code", message: "That code isn't right." } }); acct.verify = false; return out({ id, result: acctStatus() }); }
+  if (method === "account.resendVerification") { if (acct.resent++) return out({ id, error: { code: "rate_limited", message: "Too many codes.", data: { retryAfter: 42 } } }); return out({ id, result: {} }); }
+  if (method === "account.signInNew") { unlocked = true; Object.assign(acct, { signedIn: true, email: params.email, status: "approved" }); return out({ id, result: Object.assign(acctStatus(), { snapshot: snapshot() }) }); }
+  if (method === "test.keysFlag") { acct.keys = true; return out({ id, result: true }); }
+  if (method === "account.updateProfile") { acct.lastProfile = params; if (params.name !== undefined) acct.profile.name = params.name; if (params.image !== undefined) acct.profile.image = params.image; return out({ id, result: acctStatus() }); }
+  if (method === "test.lastProfile") return out({ id, result: acct.lastProfile || null });
+  if (method === "link.redeem" || method === "device.verify") {
+    acct.last = { method, params };
+    if (params.code === "000000" || params.code === "BAD") return out({ id, error: { code: "invalid_code", message: "That code isn't right. 4 tries left." } });
+    acct.status = "approved";
+    return out({ id, result: { status: acctStatus() } });
+  }
+  if (method === "test.lastRedeem") return out({ id, result: acct.last || null });
+  if (method === "link.create") return out({ id, result: { payload: "apm-link:1:bWF5YUBleGFtcGxlLmNvbQ:K7PM2QX9", code: "K7PM2QX9", expiresAt: 1893456600000 } });
+  if (method === "devices.list") return out({ id, result: { devices: acct.devices } });
+  if (method === "devices.approve" || method === "devices.deny" || method === "devices.revoke") {
+    const d = acct.devices.find((x) => x.id === params.id);
+    if (!d) return out({ id, error: { code: "not_found", message: "That device is no longer waiting." } });
+    if (method === "devices.approve") d.status = "approved"; else acct.devices = acct.devices.filter((x) => x !== d);
+    return out({ id, result: method === "devices.approve" ? { device: d } : {} });
+  }
+  if (method === "test.addDevice") { acct.devices.push(params); return out({ id, result: true }); }
+  if (method === "sync.setEnabled") { acct.enabled = !!params.enabled; return out({ id, result: acctStatus() }); }
   if (method === "crash") {
     if (marker) fs.appendFileSync(marker, "crash\n");
     process.exit(3);

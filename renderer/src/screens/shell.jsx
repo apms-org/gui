@@ -2,7 +2,7 @@ import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { useStore, A as act, store, NEWER_VAULT } from "../lib/store.js";
 import { getType, titleOf, subOf, TYPES, primaryValue } from "../lib/types.js";
-import { ui, useUi, openUrl } from "../lib/ui.js";
+import { ui, useUi, openUrl, usePhone, goBack } from "../lib/ui.js";
 import { wt, useWt, attention } from "../lib/watchtower.js";
 import { Vault, TypeNav, visibleItems } from "./vault.jsx";
 import { SpaceSwitcher } from "./spaces.jsx";
@@ -14,12 +14,13 @@ import { Settings } from "../settings/settings.jsx";
 import { copied } from "./fields.jsx";
 import { linkedTotp } from "./detail.jsx";
 import { iconFor, useIcons } from "../lib/icons.js";
+import { SidebarSync, SidebarSignIns } from "./sync.jsx";
 
 const cx = U.cx;
 
 function Traffic() { return <div className="traffic" aria-hidden="true"><i /><i /><i /></div>; }
 
-function Sidebar({ theme, onTheme }) {
+function Sidebar({ theme, onTheme, phone }) {
   const disk = useStore((s) => s.disk);
   const prefs = useStore((s) => s.prefs);
   const session = useStore((s) => s.session);
@@ -36,12 +37,13 @@ function Sidebar({ theme, onTheme }) {
       <div className="side-top drag">
         <div className="nodrag side-top-actions">
           <A.IconButton icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Light theme" : "Dark theme"} onClick={onTheme} />
-          <A.IconButton icon="panel-left" label="Hide sidebar" kbd={["⇧", "⌘", "B"]} onClick={() => store.savePrefs({ sidebar: false })} />
+          {phone ? <A.IconButton icon="x" label="Close menu" onClick={() => ui.drawer(false)} />
+            : <A.IconButton icon="panel-left" label="Hide sidebar" kbd={["⇧", "⌘", "B"]} onClick={() => store.savePrefs({ sidebar: false })} />}
         </div>
       </div>
       <div className="side-scroll">
         <SpaceSwitcher />
-        <button type="button" className="side-search" onClick={() => ui.cmd(true)}><A.Icon name="search" size={15} /><span>Search</span><A.Kbd keys={["⌘", "K"]} /></button>
+        <button type="button" className="side-search" onClick={() => { ui.drawer(false); ui.cmd(true); }}><A.Icon name="search" size={15} /><span>Search</span>{!phone && <A.Kbd keys={["⌘", "K"]} />}</button>
         <nav className="side-group" aria-label="Library">
           <A.NavItem icon="layers" label="All items" count={disk.items.filter(within).length} active={r.view === "vault" && r.filter === "all"} onClick={() => pick("all")} />
           <A.NavItem icon="star" label="Favorites" count={disk.items.filter((i) => i.fav && within(i)).length} active={r.view === "vault" && r.filter === "fav"} onClick={() => pick("fav")} />
@@ -55,13 +57,41 @@ function Sidebar({ theme, onTheme }) {
         {pendingAi > 0 && <button type="button" className="side-alert" onClick={() => ui.go({ view: "settings", section: "ai" })}><A.Icon name="bot" size={14} /><span><b>{pendingAi} AI request{pendingAi === 1 ? "" : "s"}</b> waiting for approval</span><A.Icon name="chevron-right" size={13} /></button>}
         {disk.newerFormat ? <div className="side-alert is-ro" role="status"><A.Icon name="eye" size={14} /><span><b>Read-only.</b> {NEWER_VAULT}</span></div>
           : session.readonly && <div className="side-alert is-ro"><A.Icon name="eye" size={14} /><span><b>Read-only</b>{session.readonlyUntil ? " until " + new Date(session.readonlyUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}</span></div>}
+        <SidebarSignIns />
+        <SidebarSync onOpen={() => ui.go({ view: "settings", section: "account" })} />
         <A.NavItem icon="trash-2" label="Trash" count={disk.trash.length} active={r.view === "vault" && r.filter === "trash"} onClick={() => pick("trash")} />
-        <A.NavItem icon="settings" label="Settings" kbd={["⌘", ","]} active={r.view === "settings"} onClick={() => ui.go({ view: "settings" })} />
-        <A.NavItem icon="lock" label="Lock vault" kbd={["⌘", "L"]} onClick={() => act.lock("manual")} />
+        <A.NavItem icon="settings" label="Settings" kbd={phone ? undefined : ["⌘", ","]} active={r.view === "settings"} onClick={() => ui.go({ view: "settings", section: phone ? null : r.section })} />
+        <A.NavItem icon="lock" label="Lock vault" kbd={phone ? undefined : ["⌘", "L"]} onClick={() => { ui.drawer(false); act.lock("manual"); }} />
       </div>
     </aside>
   );
 }
+const TABS = [
+  { view: "vault", icon: "layers", label: "Vault" },
+  { view: "authenticator", icon: "timer", label: "Codes" },
+  { view: "watchtower", icon: "radar", label: "Watchtower" },
+  { view: "settings", icon: "settings", label: "Settings" }
+];
+
+function TabBar({ view }) {
+  const watch = attention(useWt());
+  const pick = (v) => {
+    if (v === "vault") { ui.go({ view: "vault", filter: view === "vault" ? "all" : ui.get().route.filter || "all" }); ui.select(null); return; }
+    if (v === "settings") { ui.go({ view: "settings", section: null }); return; }
+    ui.go({ view: v });
+  };
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {TABS.map((t) => (
+        <button key={t.view} type="button" className={cx("tab", view === t.view && "is-active")} aria-current={view === t.view ? "page" : undefined} onClick={() => pick(t.view)}>
+          <span className="tab-icon"><A.Icon name={t.icon} size={22} />{t.view === "watchtower" && watch.count > 0 && <i className={cx("tab-badge", watch.critical && "is-danger")}>{watch.count > 99 ? "99+" : watch.count}</i>}</span>
+          <span className="tab-label">{t.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function CommandHost({ disk, onTheme }) {
   const u = useUi();
   useIcons();
@@ -94,7 +124,7 @@ function CommandHost({ disk, onTheme }) {
     { label: "Keyboard shortcuts", icon: "keyboard", kbd: ["⌘", "/"], onSelect: () => ui.open("shortcuts") },
     { label: "Lock vault", icon: "lock", kbd: ["⌘", "L"], onSelect: () => act.lock("manual") }
   ];
-  const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["developer", "Developer"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
+  const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["developer", "Developer"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].filter(([id]) => !U.mobile || !["passkeys", "ai", "developer"].includes(id)).concat(U.mobile ? [["autofill", "Autofill"]] : []).map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
   return <A.CommandMenu open onClose={() => ui.cmd(false)} placeholder="Search items, actions and settings" groups={[{ label: "Items", items, limit: 8, idleLimit: 5 }, { label: "Actions", items: actions, limit: 6, idleLimit: 5 }, { label: "Copy", items: copies, limit: 5, idleLimit: 0 }, { label: "Go to", items: nav, limit: 6, idleLimit: 4 }, { label: "Settings", items: settings, limit: 5, idleLimit: 0 }]} />;
 }
 
@@ -284,7 +314,40 @@ export function Shell({ theme, onTheme }) {
     return () => { clearInterval(t); if (offMenu) offMenu(); window.removeEventListener("apm:open", ev); window.removeEventListener("apm:go", go); };
   }, []);
 
+  const phone = usePhone();
+  React.useEffect(() => { window.__apmBack = goBack; return () => { if (window.__apmBack === goBack) delete window.__apmBack; }; }, []);
+  React.useEffect(() => {
+    if (!phone) return;
+    const touch = () => act.activity();
+    window.addEventListener("touchstart", touch, { passive: true });
+    return () => window.removeEventListener("touchstart", touch);
+  }, [phone]);
+
   const view = u.route.view;
+  if (phone) {
+    // Detail screens are pushed over the tabs, the way Android apps do it.
+    const pushed = (view === "vault" && (u.selected || u.editing)) || (view === "settings" && u.route.section);
+    return (
+      <div className={cx("shell", "is-phone", pushed && "is-pushed")}>
+        <div className={cx("drawer", u.drawer && "is-open")} aria-hidden={!u.drawer}>
+          <div className="drawer-scrim" onClick={() => ui.drawer(false)} />
+          <Sidebar theme={theme} onTheme={onTheme} phone />
+        </div>
+        <div className="main" key={view}>
+          {view === "vault" && <Vault />}
+          {view === "authenticator" && <Authenticator />}
+          {view === "watchtower" && <Watchtower />}
+          {view === "history" && <History />}
+          {view === "settings" && <Settings theme={theme} onTheme={onTheme} />}
+        </div>
+        {!pushed && <TabBar view={view} />}
+        <CommandHost disk={disk} onTheme={onTheme} />
+        <QuickLook disk={disk} />
+        <DialogHost />
+        <ToastHost />
+      </div>
+    );
+  }
   return (
     <div className={cx("shell", !prefs.sidebar && "no-side")}>
       {prefs.sidebar ? <Sidebar theme={theme} onTheme={onTheme} /> : <div className="side-collapsed drag"><div className="nodrag"><A.IconButton icon="panel-left" label="Show sidebar" kbd={["⇧", "⌘", "B"]} onClick={() => store.savePrefs({ sidebar: true })} /></div>{disk.newerFormat && <div className="nodrag side-collapsed-ro"><A.IconButton icon="eye" label={"Read-only. " + NEWER_VAULT} onClick={() => store.savePrefs({ sidebar: true })} /></div>}</div>}

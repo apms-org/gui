@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { createSyncMock } from "./sync-mock.mjs";
 
 const require = createRequire(import.meta.url);
 const { Backend, toEnvelopeError } = require("../electron/backend.js");
@@ -66,6 +67,8 @@ function broadcast(event, data) {
 }
 
 backend.on("event", (event, data) => broadcast(event, data));
+// --mock-sync answers the APM Sync methods itself (scripts/sync-mock.mjs).
+const syncMock = flag("mock-sync") ? createSyncMock({ broadcast, backend }) : null;
 backend.on("log", (line) => process.stderr.write("[pm] " + line + "\n"));
 
 function inSandbox(p) {
@@ -202,7 +205,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/rpc") {
       const body = await readBody(req);
       try {
-        const result = await backend.call(body.method, body.params === undefined ? {} : body.params);
+        const params = body.params === undefined ? {} : body.params;
+        const result = syncMock && syncMock.handles(body.method) ? await syncMock.call(body.method, params) : await backend.call(body.method, params);
         sendJson(res, 200, { result: result === undefined ? null : result });
       } catch (err) {
         sendJson(res, 200, { error: toEnvelopeError(err) });
@@ -250,6 +254,12 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, { result: true });
       return;
     }
+    if (req.method === "POST" && url.pathname === "/test/sync") {
+      const body = await readBody(req);
+      if (!syncMock) { sendJson(res, 200, { error: { code: "unsupported", message: "Start the bridge with --mock-sync." } }); return; }
+      try { sendJson(res, 200, { result: syncMock.test(body) }); } catch (err) { sendJson(res, 200, { error: toEnvelopeError(err) }); }
+      return;
+    }
     if (req.method === "POST" && url.pathname === "/test/event") {
       const body = await readBody(req);
       broadcast(String(body.event || ""), body.data);
@@ -279,4 +289,5 @@ server.listen(port, "127.0.0.1", () => {
   console.log("vault " + vaultPath);
   console.log("sandbox " + sandbox + (inheritHome ? " (inheriting HOME and TMPDIR)" : " (isolated HOME and TMPDIR)"));
   console.log("pm " + (pmPath || "missing") + (pm.source ? " (" + pm.source + ")" : ""));
+  if (syncMock) console.log("APM Sync is mocked. Drive it with POST /test/sync, see scripts/sync-mock.mjs.");
 });
