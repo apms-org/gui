@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, ipcMain, clipboard, dialog, Menu, shell, protocol, net, powerMonitor, nativeTheme, session, screen } = require("electron");
+const { app, BrowserWindow, ipcMain, clipboard, dialog, Menu, shell, protocol, net, powerMonitor, nativeTheme, session, screen, Notification } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -8,6 +8,7 @@ const { Backend, toEnvelopeError } = require("./backend");
 const { TouchId } = require("./touchid");
 const { isMcpInstallLink } = require("./links");
 const { Approvals } = require("./approvals");
+const { SignInNotifier } = require("./signin-notify");
 const { CliInstaller, bundleRootFor } = require("./cli-install");
 const paths = require("./paths");
 const { buildMenu, aboutOptions, APP_NAME } = require("./menu");
@@ -49,6 +50,8 @@ let touchId = null;
 // The always-on-top prompt for MCP write requests, shown whether or not the
 // main window is open or the vault is unlocked.
 let approvals = null;
+// OS notifications for APM Sync sign-in requests from new devices.
+let signIns = null;
 
 function send(event, data) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("apm:event", { event, data: data === undefined ? null : data });
@@ -148,6 +151,8 @@ function startBackend() {
     if (event === "bridge.activity") lockWatch.lastActive = Date.now();
     if (event === "mcp.pending") approvals.pending(data);
     if (event === "mcp.resolved") approvals.resolved(data);
+    if (event === "device.pending" && signIns) signIns.pending(data);
+    if (event === "device.decided" && signIns) signIns.decided(data);
     if (data && data.snapshot) noteSettings(data.snapshot);
     send(event, data);
   });
@@ -483,6 +488,15 @@ function showWindow(opts) {
   if (opts && opts.steal && process.platform === "darwin") app.focus({ steal: true });
 }
 
+// A sign-in notification was clicked. A window that is already up opens the
+// prompt for that device (after unlock when locked). A new window shows every
+// waiting request once the vault is unlocked.
+function reviewDevice(id) {
+  const existed = !!(mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading());
+  showWindow({ steal: true });
+  if (existed) send("sync.review", { id });
+}
+
 function watchPower() {
   powerMonitor.on("suspend", () => onSleep("suspend"));
   powerMonitor.on("lock-screen", () => onSleep("lock-screen"));
@@ -526,6 +540,12 @@ if (!app.requestSingleInstanceLock()) {
       packaged: app.isPackaged,
       log: (line) => process.stderr.write(line + "\n")
     });
+    signIns = new SignInNotifier({
+      Notification,
+      open: reviewDevice,
+      // Focused and unlocked, the prompt is already on screen.
+      inView: () => !!(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused())
+    });
     lockDownSession();
     registerProtocol();
     registerIpc();
@@ -547,6 +567,7 @@ if (!app.requestSingleInstanceLock()) {
     quitting = true;
     clearClipboardIfOurs();
     if (approvals) approvals.dispose();
+    if (signIns) signIns.dispose();
     if (idleTimer) clearInterval(idleTimer);
     if (lockTimer) clearInterval(lockTimer);
     if (backend && backend.running) {
