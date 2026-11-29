@@ -30,25 +30,9 @@ export function Passkeys() {
           <div className="bridge-node"><span className="bridge-ic"><A.Icon name="file-lock-2" size={16} /></span><b>vault.dat</b><span className="muted small">{passkeys} passkeys</span></div>
         </div>
       </Card>
-      <Card title="Use it without the app" description="Link the browser once and the extension keeps working while APM is closed." cli="pm extension link"
-        footer={<A.Button size="sm" variant="ghost" icon="timer" onClick={() => ui.go({ view: "settings", section: "sessions" })}>Auto-lock settings</A.Button>}>
-        <A.StepList items={[
-          <span>In a terminal, run <span className="mono-inline">pm extension link</span>. It registers pm with Chrome, Edge, Arc and Brave on this Mac.</span>,
-          <span>If the extension isn't connected yet, it shows a code and pm asks you to confirm it. You do this once.</span>,
-          <span>When this app is closed, the browser starts pm on its own. Unlock from the toolbar. The vault still locks on your Auto-lock settings.</span>
-        ]} />
-      </Card>
       <Card title="Manual pairing" description="If a browser cannot connect with a code, enter this token in the extension's options. Rotating it disconnects every browser until you connect it again."
         footer={<A.Button size="sm" icon="refresh-ccw" onClick={() => ui.open("confirm", { title: "Rotate the pairing token?", description: "Every browser using the old token is disconnected until you connect it again.", icon: "refresh-ccw", confirm: "Rotate token", onConfirm: async () => { const r = await act.bridgeRotate(); if (r.ok) ui.toast({ title: "Pairing token rotated" }); } })}>Rotate</A.Button>}>
         <div className="token-box"><Masked value={b.token} keep={6} /></div>
-      </Card>
-      <Card title="Install the extension" description="Chrome, Edge, Arc and Brave. Build it from the APM repository, then load it unpacked.">
-        <A.StepList items={[
-          <>In the APM repository, build the extension.<A.CodeBlock label="Terminal">cd extension && npm install && npm run build</A.CodeBlock></>,
-          <span>Open <span className="mono-inline">chrome://extensions</span> and turn on <b>Developer mode</b>.</span>,
-          <span>Choose <b>Load unpacked</b> and select the <span className="mono-inline">extension/dist</span> folder.</span>,
-          <span>Pin <b>APM for Chrome</b> to the toolbar, open it and choose <b>Connect</b>. APM asks you to confirm the code it shows.</span>
-        ]} />
       </Card>
     </>
   );

@@ -5,6 +5,7 @@ import { ui, saveFile } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { titleOf, getType, INJECT } from "../lib/types.js";
 import { Card, Head } from "./common.jsx";
+import { noticeText } from "./security.jsx";
 import { Cli } from "../ui/kit.jsx";
 import { iconFor, useIcons } from "../lib/icons.js";
 
@@ -46,7 +47,7 @@ export function ImportExport() {
         </div>
       </div>
       <Card title="Encrypted backup" description="A byte-for-byte copy of vault.dat. It opens with your current master password and nothing else, and you can compare it with your vault later."
-        footNote={"Includes " + U.n(disk.items.length, "item") + " and " + U.n(disk.spaces.length, "space") + ". History snapshots are not included."}
+
         footer={<A.Button size="sm" icon="download" onClick={() => act.backup()}>Save a backup</A.Button>} />
     </>
   );
@@ -211,7 +212,7 @@ export function Maintenance() {
         <A.SettingRow icon="shield-check" title="Verify integrity" description="Checks every commit signature in the history chain."><Cli cmd="pm lgit verify" /><A.Button size="sm" onClick={verify}>Verify</A.Button></A.SettingRow>
       </Card>
       <Card danger title="Danger zone" flush>
-        <A.SettingRow danger icon="triangle-alert" title="Destroy this vault" description="Deletes vault.dat, its history snapshots and sessions from this Mac. There is no undo."><A.Button size="sm" variant="danger" onClick={() => ui.open("destroy")} disabled={disk.readonly}>Destroy vault</A.Button></A.SettingRow>
+        <A.SettingRow danger icon="triangle-alert" title="Destroy this vault" description={U.os("Deletes vault.dat, its history snapshots and sessions from this Mac. There is no undo.")}><A.Button size="sm" variant="danger" onClick={() => ui.open("destroy")} disabled={disk.readonly}>Destroy vault</A.Button></A.SettingRow>
       </Card>
     </>
   );
@@ -224,7 +225,7 @@ function DestroyDialog({ onClose }) {
   const [err, setErr] = React.useState(null);
   const go = async () => { setPhase("run"); setErr(null); const r = await act.destroy(disk.meta.name); if (!r.ok) { setPhase("ask"); setErr(r.error); return; } ui.close(); };
   return (
-    <A.Dialog open onClose={phase === "run" ? undefined : onClose} size="sm" icon="triangle-alert" tone="danger" title={"Destroy “" + disk.meta.name + "”?"} description={U.n(disk.items.length, "item") + " and " + U.n(disk.commits.length, "history commit") + " are deleted from this Mac."}
+    <A.Dialog open onClose={phase === "run" ? undefined : onClose} size="sm" icon="triangle-alert" tone="danger" title={"Destroy “" + disk.meta.name + "”?"} description={U.n(disk.items.length, "item") + " and " + U.n(disk.commits.length, "history commit") + U.os(" are deleted from this Mac.") + " " + noticeText(disk.meta)}
       footer={phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="danger" disabled={typed !== disk.meta.name} onClick={go}>Destroy vault</A.Button></> : null}>
       {phase === "ask" ? (
         <div className="stack-12">

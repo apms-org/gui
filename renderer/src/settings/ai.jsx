@@ -190,7 +190,7 @@ function ConnectCard({ list, err, onRetry }) {
   steps.push(<span>The first time {h.name} starts APM, you'll be asked to allow it.</span>);
   return (
     <Card title="Connect an assistant" description="Pick the app you use. APM shows the one step it needs."
-      footNote={<span>Or run <span className="mono-inline">pm mcp add</span> in a terminal and pick {h.name}.</span>}>
+>
       <div className="stack-16">
         <AssistantPicker list={list} value={h.id} onChange={choose} />
         <div className="ai-setup">

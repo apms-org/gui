@@ -4,13 +4,14 @@ import { useStore, A as act } from "../lib/store.js";
 import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { Card, Head, useNow, left, lockMinutes, lockLabel, lockOptions } from "./common.jsx";
+import { NoticeHint, noticeLine, withNotice } from "./security.jsx";
 
 const cx = U.cx;
 const TTL = [{ value: "15", label: "15 minutes" }, { value: "60", label: "1 hour" }, { value: "240", label: "4 hours" }, { value: "1440", label: "24 hours" }];
 const IDLE = [1, 5, 15, 30, 60, 240, 0];
 const MAX = [15, 60, 240, 480, 1440, 0];
 const NEVER = {
-  inactivity: { title: "Never lock when idle?", description: "The vault stays unlocked while you are away from this Mac, until the maximum session ends, the Mac sleeps or you lock it. This applies to the app, pm and the browser extension.", confirm: "Never lock when idle" },
+  inactivity: { title: "Never lock when idle?", description: U.os("The vault stays unlocked while you are away from this Mac, until the maximum session ends, the Mac sleeps or you lock it. This applies to the app, pm and the browser extension."), confirm: "Never lock when idle" },
   sessionTimeout: { title: "Remove the session limit?", description: "As long as you keep using it, the vault never asks for your master password again. Only inactivity, sleep or locking it yourself ends the session. This applies to the app, pm and the browser extension.", confirm: "Remove the limit" }
 };
 const until = (ts) => { const d = new Date(ts); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); };
@@ -24,15 +25,15 @@ function AutoLock() {
     if (v !== "0" || lockMinutes(st[key]) === 0) { act.settings({ [key]: v }); return; }
     ui.open("confirm", Object.assign({ icon: "triangle-alert", tone: "warning", onConfirm: () => act.settings({ [key]: v }) }, NEVER[key]));
   };
-  const warn = !idle && !max ? (st.lockOnSleep ? ["APM only locks when the Mac sleeps", "Until then the vault stays unlocked, even while you are away. Anyone who uses this Mac can read every secret in the app, in pm and in the browser."] : ["APM never locks on its own", "The vault stays unlocked until you lock it or quit APM. Anyone who uses this Mac in the meantime can read every secret in the app, in pm and in the browser."])
-    : !idle ? ["APM doesn't lock when you step away", "The vault stays unlocked for up to " + lockLabel(max) + " after you unlock it, even while you are away. Lock it with ⌘L before you leave this Mac."]
-    : !max ? ["Sessions have no time limit", "While you keep using it, the vault never asks for your master password again. It still locks after " + lockLabel(idle) + " idle" + (st.lockOnSleep ? " and when the Mac sleeps." : ".")]
+  const warn = !idle && !max ? (st.lockOnSleep ? [U.os("APM only locks when the Mac sleeps"), U.os("Until then the vault stays unlocked, even while you are away. Anyone who uses this Mac can read every secret in the app, in pm and in the browser.")] : ["APM never locks on its own", U.os("The vault stays unlocked until you lock it or quit APM. Anyone who uses this Mac in the meantime can read every secret in the app, in pm and in the browser.")])
+    : !idle ? ["APM doesn't lock when you step away", "The vault stays unlocked for up to " + lockLabel(max) + U.os(" after you unlock it, even while you are away. Lock it with ⌘L before you leave this Mac.")]
+    : !max ? ["Sessions have no time limit", "While you keep using it, the vault never asks for your master password again. It still locks after " + lockLabel(idle) + " idle" + (st.lockOnSleep ? U.os(" and when the Mac sleeps.") : ".")]
     : null;
   return (
     <Card title="Auto-lock" description="When the vault locks itself. Applies to this app, pm in your terminal and the browser extension. Locking wipes the key from memory." flush cli="pm autolock">
       <A.SettingRow title="Lock after inactivity" description="No keyboard, pointer or browser activity for this long." htmlFor="idle"><A.Select id="idle" size="sm" value={String(idle)} onChange={(v) => pick("inactivity", v)} options={lockOptions(IDLE, st.inactivity)} disabled={disk.readonly} /></A.SettingRow>
       <A.SettingRow title="Maximum session" description="Locks even while you are using it, then asks for your password again." htmlFor="max"><A.Select id="max" size="sm" value={String(max)} onChange={(v) => pick("sessionTimeout", v)} options={lockOptions(MAX, st.sessionTimeout)} disabled={disk.readonly} /></A.SettingRow>
-      <A.SettingRow title="Lock when the Mac sleeps" description="Also when the screen locks or the lid closes."><A.Switch label="Lock on sleep" checked={!!st.lockOnSleep} onChange={(v) => act.settings({ lockOnSleep: v })} disabled={disk.readonly} /></A.SettingRow>
+      <A.SettingRow title={U.os("Lock when the Mac sleeps")} description="Also when the screen locks or the lid closes."><A.Switch label="Lock on sleep" checked={!!st.lockOnSleep} onChange={(v) => act.settings({ lockOnSleep: v })} disabled={disk.readonly} /></A.SettingRow>
       {warn && <div className="apm-card-pad"><A.Callout tone="warning" icon="triangle-alert" title={warn[0]}>{warn[1]}</A.Callout></div>}
     </Card>
   );
@@ -51,7 +52,7 @@ export function Sessions() {
   const frac = lockAt ? Math.max(0, Math.min(1, (lockAt - now) / total)) : 1;
   const live = disk.sessions.filter((x) => !x.revoked && x.expires > now);
   const dead = disk.sessions.filter((x) => x.revoked || x.expires <= now);
-  const revoke = async (x) => { const r = await act.sessionRevoke(x.id); if (r.ok) ui.toast({ title: "Revoked “" + (x.label || x.id) + "”", tone: "neutral" }); };
+  const revoke = async (x) => { const r = await act.sessionRevoke(x.id); if (r.ok) ui.toast({ title: "Revoked “" + (x.label || x.id) + "”", description: noticeLine(r.notice) || undefined, tone: "neutral" }); };
   const cli = disk.cliSession || {};
   return (
     <>
@@ -107,6 +108,7 @@ function SessionRow({ x, now, dead, onRevoke }) {
 }
 
 function IssueDialog({ onClose }) {
+  const meta = useStore((s) => s.disk.meta);
   const [label, setLabel] = React.useState("");
   const [agent, setAgent] = React.useState("");
   const [scope, setScope] = React.useState("read");
@@ -121,11 +123,11 @@ function IssueDialog({ onClose }) {
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
     const sess = r.session || {};
-    setOut({ id: r.id || sess.id, expires: sess.expires || Date.now() + Number(ttl) * 60000, agent: agent.trim() });
+    setOut({ id: r.id || sess.id, expires: sess.expires || Date.now() + Number(ttl) * 60000, agent: agent.trim(), notice: r.notice || "" });
   };
   const env = out ? "APM_EPHEMERAL_ID=" + out.id + (out.agent ? " APM_EPHEMERAL_AGENT=" + out.agent : "") : "";
   return (
-    <A.Dialog open onClose={onClose} size="md" icon="clock" title={out ? "Session issued" : "Issue an ephemeral session"} description={out ? "Hand these variables to the process. The session works until " + new Date(out.expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " or until you revoke it." : "The process gets a session ID instead of your master password."}
+    <A.Dialog open onClose={onClose} size="md" icon="clock" title={out ? "Session issued" : "Issue an ephemeral session"} description={out ? withNotice("Hand these variables to the process. The session works until " + new Date(out.expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " or until you revoke it.", out.notice) : "The process gets a session ID instead of your master password."}
       footer={out ? <A.Button variant="primary" onClick={onClose}>Done</A.Button> : <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!label.trim()} onClick={issue}>Issue session</A.Button></>}>
       {!out ? (
         <div className="stack-16">
@@ -135,7 +137,8 @@ function IssueDialog({ onClose }) {
             <A.Select label="Expires after" value={ttl} onChange={setTtl} options={TTL} />
           </div>
           <div className="stack-6"><span className="apm-label">Access</span><A.SegmentedControl label="Access" value={scope} onChange={setScope} options={[{ value: "read", label: "Read only" }, { value: "write", label: "Read and write" }]} /></div>
-          <A.Checkbox checked={host} onChange={setHost} label="Bind to this Mac" description="The session fails on any other machine." />
+          <A.Checkbox checked={host} onChange={setHost} label={U.os("Bind to this Mac")} description="The session fails on any other machine." />
+          <NoticeHint m={meta} />
           {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
         </div>
       ) : (

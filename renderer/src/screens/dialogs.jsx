@@ -30,6 +30,10 @@ function NewItemDialog({ type: initial, onClose }) {
   const [err, setErr] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const t = type && getType(type);
+  // Motion: the grid and a type's form slide past each other (forward into a
+  // form, back to the grid), and one highlight glides between type cards.
+  const dir = React.useRef(initial ? "none" : "none");
+  const pick = (id) => { dir.current = id ? "fwd" : "back"; setType(id); setErr(null); };
   React.useEffect(() => { if (t) { const init = {}; t.fields.forEach((x) => { if (x.kind === "select") init[x.key] = x.options[0]; if (x.key === "port") init.port = "22"; }); setF(init); } }, [type]);
   const shown = TYPES.filter((x) => !q || (x.label + " " + x.plural + " " + x.blurb).toLowerCase().includes(q.toLowerCase()));
   const save = async () => {
@@ -51,31 +55,63 @@ function NewItemDialog({ type: initial, onClose }) {
   };
   if (!t) {
     return (
-      <A.Dialog open onClose={onClose} size="lg" title="New item" description="Choose what you are saving. Each type has its own fields." bodyClassName="picker-body">
-        <A.SearchField placeholder="Search 25 types" value={q} onChange={setQ} shortcut={null} autoFocus data-autofocus />
-        <div className="picker">
-          {CATEGORIES.map((c) => { const list = shown.filter((x) => x.cat === c.id); if (!list.length) return null; return (
-            <div key={c.id} className="picker-group">
-              <div className="picker-label">{c.label}</div>
-              <div className="picker-grid">{list.map((x) => <button key={x.id} type="button" className="picker-item" onClick={() => setType(x.id)}><A.ItemIcon icon={x.icon} size="md" /><span className="picker-text"><b>{x.label}</b><span>{x.blurb}</span></span></button>)}</div>
-            </div>
-          ); })}
-          {!shown.length && <A.EmptyState icon="search" title={"No type matches “" + q + "”"}>Try Login, Card, SSH key or Note.</A.EmptyState>}
+      <A.Dialog open onClose={onClose} size="lg" className="newitem-dialog" title="New item" description="Choose what you are saving. Each type has its own fields." bodyClassName="picker-body">
+        <div key="grid" className={"newitem-pane newitem-grid is-" + dir.current} onKeyDown={(e) => { if (e.key === "ArrowDown" && e.target.tagName === "INPUT") { const b = document.querySelector(".picker .picker-item"); if (b) { e.preventDefault(); b.focus(); } } }}>
+          <A.SearchField placeholder="Search 25 types" value={q} onChange={setQ} shortcut={null} autoFocus data-autofocus />
+          <TypePicker key={q} shown={shown} onPick={pick} />
         </div>
       </A.Dialog>
     );
   }
   return (
-    <A.Dialog open onClose={onClose} size="md" icon={t.icon} title={"New " + t.label.toLowerCase()} description={t.blurb}
-      footerStart={initial ? null : <A.Button size="sm" variant="ghost" icon="arrow-left" onClick={() => { setType(null); setErr(null); }}>All types</A.Button>}
+    <A.Dialog open onClose={onClose} size="md" className="newitem-dialog" icon={t.icon} title={"New " + t.label.toLowerCase()} description={t.blurb}
+      footerStart={initial ? null : <A.Button size="sm" variant="ghost" icon="arrow-left" onClick={() => pick(null)}>All types</A.Button>}
       footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" kbd={["⌘", "↵"]} onClick={save} loading={busy}>Save {t.label.toLowerCase()}</A.Button></>}>
-      <form className="edit-grid" onSubmit={(e) => { e.preventDefault(); save(); }} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); save(); } }}>
+      <form key={type} className={"edit-grid newitem-pane is-" + dir.current} onSubmit={(e) => { e.preventDefault(); save(); }} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); save(); } }}>
         {t.fields.map((x, i) => <FieldEdit key={x.key} def={x} value={f[x.key]} autoFocus={i === 0} policy={activePolicy(disk)} onChange={(v) => { const n = { ...f, [x.key]: v }; if (type === "totp" && x.key === "secret") { const p = parseOtpauth(v); if (p) { n.secret = p.secret; if (!n.account) n.account = p.account; } } setF(n); setErr(null); }} />)}
         <A.Select label="Space" icon="layers" value={space} onChange={setSpace} options={[{ value: "", label: "Default" }].concat(disk.spaces.map((s) => ({ value: s.name, label: s.name })))} />
         {type === "document" && <A.Callout tone="warning" title="Delete the original yourself">APM encrypts a copy. The file you chose stays on disk until you remove it.</A.Callout>}
         {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
       </form>
     </A.Dialog>
+  );
+}
+
+// The type grid. Hover and the arrow keys move one highlight between cards;
+// Enter or a click picks the type.
+function TypePicker({ shown, onPick }) {
+  const box = React.useRef(null);
+  const [hi, setHi] = React.useState(null);
+  // The first time it appears it jumps into place; after that it glides.
+  const show = (el) => { if (el && box.current) setHi((prev) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, jump: !prev })); };
+  const items = () => (box.current ? Array.from(box.current.querySelectorAll(".picker-item")) : []);
+  const onKey = (e) => {
+    const all = items(); const i = all.indexOf(document.activeElement);
+    if (i < 0 || !/^Arrow/.test(e.key)) return;
+    const cur = all[i]; let to = null;
+    if (e.key === "ArrowRight") to = all[i + 1];
+    else if (e.key === "ArrowLeft") to = all[i - 1];
+    else {
+      const down = e.key === "ArrowDown";
+      const rows = all.filter((b) => (down ? b.offsetTop > cur.offsetTop + 4 : b.offsetTop < cur.offsetTop - 4));
+      if (rows.length) {
+        const rowTop = down ? Math.min(...rows.map((b) => b.offsetTop)) : Math.max(...rows.map((b) => b.offsetTop));
+        to = rows.filter((b) => b.offsetTop === rowTop).sort((a, b) => Math.abs(a.offsetLeft - cur.offsetLeft) - Math.abs(b.offsetLeft - cur.offsetLeft))[0];
+      } else if (!down) { const sf = document.querySelector(".newitem-dialog .apm-search input"); if (sf) { e.preventDefault(); sf.focus(); setHi(null); } return; }
+    }
+    if (to) { e.preventDefault(); to.focus(); to.scrollIntoView({ block: "nearest" }); }
+  };
+  return (
+    <div className="picker" ref={box} onKeyDown={onKey} onMouseLeave={() => { if (!box.current || !box.current.contains(document.activeElement)) setHi(null); }}>
+      <span className={"picker-hi" + (hi ? " is-on" : "") + (hi && hi.jump ? " is-jump" : "")} aria-hidden="true" style={hi ? { transform: "translate(" + hi.x + "px," + hi.y + "px)", width: hi.w, height: hi.h } : undefined} />
+      {CATEGORIES.map((c) => { const list = shown.filter((x) => x.cat === c.id); if (!list.length) return null; return (
+        <div key={c.id} className="picker-group">
+          <div className="picker-label">{c.label}</div>
+          <div className="picker-grid">{list.map((x) => <button key={x.id} type="button" className="picker-item" onMouseEnter={(e) => show(e.currentTarget)} onFocus={(e) => show(e.currentTarget)} onClick={() => onPick(x.id)}><A.ItemIcon icon={x.icon} size="md" /><span className="picker-text"><b>{x.label}</b><span>{x.blurb}</span></span></button>)}</div>
+        </div>
+      ); })}
+      {!shown.length && <A.EmptyState icon="search" title="No type matches">Try Login, Card, SSH key or Note.</A.EmptyState>}
+    </div>
   );
 }
 

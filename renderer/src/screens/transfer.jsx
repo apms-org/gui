@@ -456,7 +456,7 @@ function ExportDialog({ ids, onClose }) {
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
     const s = r.summary || sum || {};
-    ui.toast({ title: "Exported " + plural(s.items || 0, "item"), description: baseName(path) + (s.passkeys ? " · " + plural(s.passkeys, "passkey") : ""), icon: "file-down", action: { label: "Show", onClick: () => window.apm.shell.showItemInFolder(path) } });
+    ui.toast({ title: "Exported " + plural(s.items || 0, "item"), description: baseName(path) + (s.passkeys ? " · " + plural(s.passkeys, "passkey") : ""), icon: "file-down", action: U.mobile ? undefined : { label: "Show", onClick: () => window.apm.shell.showItemInFolder(path) } });
     onClose();
   };
   const toggle = (list, set, v) => set(list.includes(v) ? list.filter((x) => x !== v) : list.concat([v]));

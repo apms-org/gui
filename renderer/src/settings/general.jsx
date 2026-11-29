@@ -4,6 +4,7 @@ import { useStore, A as act, store } from "../lib/store.js";
 import { ui, openUrl } from "../lib/ui.js";
 import { SPACE_COLORS, SpaceDot } from "../screens/spaces.jsx";
 import { Card, Head } from "./common.jsx";
+import { NoticeHint } from "./security.jsx";
 import LINKS from "../../../electron/links.json";
 
 const cx = U.cx;
@@ -21,14 +22,14 @@ export function General() {
   const path = status.path || m.path;
   return (
     <>
-      <Head title="General" description="The vault file on this Mac and how the app behaves." cli="pm info" />
+      <Head title="General" description={U.os("The vault file on this Mac and how the app behaves.")} cli="pm info" />
       <Card title="Vault" description="Shown in the window title and on the lock screen."
-        footNote={<span>Saved inside the encrypted <span className="mono-inline">vault.dat</span>. pm ignores it.</span>}
+
         footer={<A.Button size="sm" variant="primary" disabled={!name.trim() || name === m.name || disk.readonly} onClick={async () => { const r = await act.meta({ name: name.trim() }); if (r.ok) ui.toast({ title: "Vault renamed" }); }}>Save</A.Button>}>
         <A.Input label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={48} />
       </Card>
       <Card title="Vault file" flush cli="pm loaded">
-        <A.SettingRow title="Location" description={<span className="mono-inline path-wrap">{String(path || "").replace(/^\/Users\/[^/]+/, "~")}</span>}><A.Button size="sm" icon="folder-open" onClick={() => window.apm.shell.showItemInFolder(path)}>Show in Finder</A.Button></A.SettingRow>
+        <A.SettingRow title="Location" description={<span className="mono-inline path-wrap">{U.mobile ? "Inside the APM app · " + String(path || "").split("/").pop() : String(path || "").replace(/^\/Users\/[^/]+/, "~")}</span>}>{!U.mobile && <A.Button size="sm" icon="folder-open" onClick={() => window.apm.shell.showItemInFolder(path)}>Show in Finder</A.Button>}</A.SettingRow>
         <A.SettingRow title="Size" description={U.n(disk.items.length, "item") + ", " + U.n(disk.spaces.length, "space") + ", " + disk.trash.length + " in Trash"}><span className="mono">{status.size ? U.bytes(status.size) : "unknown"}</span></A.SettingRow>
         <A.SettingRow title="Last changed" description={m.created ? "Created " + U.date(m.created) : "Created before APM tracked it"}><span>{m.modified || status.modified ? U.agoLong(m.modified || status.modified) : "unknown"}</span></A.SettingRow>
         <A.SettingRow title="Format" description="The same file pm reads and writes"><A.Badge outline>APMVAULT v4</A.Badge></A.SettingRow>
@@ -39,11 +40,11 @@ export function General() {
         <A.SettingRow title="Confirm before deleting" description="Items go to Trash either way, and stay there until you empty it."><A.Switch label="Confirm before deleting" checked={!!st.confirmDelete} onChange={(v) => act.settings({ confirmDelete: v })} /></A.SettingRow>
         <A.SettingRow title="Sounds" description="A soft chime when the vault unlocks and locks."><A.Switch label="Sounds" checked={!!prefs.sounds} onChange={(v) => store.savePrefs({ sounds: v })} /></A.SettingRow>
       </Card>
-      <Card title="Updates" cli="pm update" footNote="Opens the releases page. Nothing about your vault is sent."
+      <Card title="Updates" cli="pm update"
         footer={<A.Button size="sm" icon="external-link" onClick={() => openUrl(LINKS.releases)}>See releases</A.Button>}>
         <div className="version-row">
           <A.Mark size={36} tile />
-          <div className="stack-2"><b>APM {info.version || ""}</b><span className="muted small">{[info.platform === "darwin" ? "macOS" : info.platform, info.arch === "arm64" ? "Apple silicon" : info.arch].filter(Boolean).join(" · ")}</span></div>
+          <div className="stack-2"><b>APM {info.version || ""}</b><span className="muted small">{[info.platform === "darwin" ? "macOS" : info.platform === "android" ? "Android " + (info.android || "") : info.platform === "ios" ? "iOS " + (info.ios || "") : info.platform, info.arch === "arm64" ? "Apple silicon" : info.arch].filter(Boolean).join(" · ")}</span></div>
         </div>
       </Card>
     </>
@@ -87,17 +88,28 @@ function ColorPick({ value, onChange, disabled }) {
   );
 }
 
+// Alerts the level controls. They go to the alert email while alerts are on.
 const ALERT_EVENTS = [
-  { level: 1, action: "UNLOCK_FAILED", label: "Failed unlock attempts" },
-  { level: 1, action: "ANOMALY", label: "Unusual activity" },
-  { level: 1, action: "VAULT_DESTROYED", label: "Vault destroyed" },
-  { level: 1, action: "RECOVERY_COMPLETED", label: "Password reset with recovery" },
-  { level: 2, action: "MASTER_PASSWORD_CHANGED", label: "Master password changed" },
-  { level: 2, action: "PROFILE_CHANGED", label: "Encryption profile changed" },
-  { level: 2, action: "SETTINGS_CHANGED", label: "Security settings changed" },
-  { level: 2, action: "MCP_TOKEN_CREATED", label: "AI token created" },
-  { level: 3, action: "VAULT_UNLOCKED", label: "Every unlock" },
-  { level: 3, action: "DATA_EXPORTED", label: "Exports" }
+  { level: 1, actions: ["UNLOCK_FAILED"], label: "Failed unlock attempts" },
+  { level: 1, actions: ["ANOMALY"], label: "Unusual activity" },
+  { level: 1, actions: ["RECOVERY_REQUIRED"], label: "Vault locked after wrong passwords" },
+  { level: 3, actions: ["ENTRY_ADDED", "ENTRY_MODIFIED", "ENTRY_DELETED"], label: "Items added, changed or deleted" }
+];
+
+// Sensitive actions pm always emails about, whatever the level.
+const ALWAYS_EVENTS = [
+  { actions: ["MASTER_PASSWORD_CHANGED"], label: "Master password changed" },
+  { actions: ["RECOVERY_COMPLETED", "RECOVERY_QUORUM_SUCCESS"], label: "Vault recovered" },
+  { actions: ["RECOVERY_EMAIL_SET", "RECOVERY_KEY_CREATED", "RECOVERY_CODES_GENERATED", "RECOVERY_PASSKEY_REGISTERED", "RECOVERY_PASSKEY_DISABLED", "RECOVERY_QUORUM_CONFIGURED"], label: "Recovery set up, replaced or removed" },
+  { actions: ["RECOVERY_RESET"], label: "All recovery data removed" },
+  { actions: ["PROFILE_CHANGED", "PROFILE_EDITED"], label: "Encryption profile changed" },
+  { actions: ["SETTINGS_CHANGED"], label: "Alert and lockout settings changed" },
+  { actions: ["DATA_EXPORTED"], label: "Vault exported" },
+  { actions: ["VAULT_DESTROYED"], label: "Vault destroyed" },
+  { actions: ["TOUCHID_ENABLED", "TOUCHID_REMOVED"], label: U.os("Touch ID turned on or off") },
+  { actions: ["MCP_ASSISTANT_ALLOWED", "MCP_ASSISTANT_REVOKED", "MCP_ASSISTANT_PERMS_CHANGED", "MCP_ASSISTANT_BYPASS", "MCP_TOKEN_CREATED", "MCP_TOKEN_REVOKED"], label: "AI assistant allowed, revoked or given more access" },
+  { actions: ["BRIDGE_PAIRED", "EXTENSION_LINKED"], label: "Browser extension paired" },
+  { actions: ["EPHEMERAL_SESSION_ISSUED", "EPHEMERAL_SESSION_REVOKED"], label: "Session created or revoked" }
 ];
 
 export function Alerts() {
@@ -105,10 +117,12 @@ export function Alerts() {
   const m = disk.meta;
   const [email, setEmail] = React.useState(m.alertEmail || "");
   const lvl = m.securityLevel || 1;
-  const recent = disk.audit.filter((e) => ALERT_EVENTS.some((x) => x.action === e.action && x.level <= lvl)).slice(0, 8);
+  const leveled = (e) => m.alerts && ALERT_EVENTS.some((x) => x.actions.includes(e.action) && x.level <= lvl);
+  const always = (e) => ALWAYS_EVENTS.some((x) => x.actions.includes(e.action));
+  const recent = disk.audit.filter((e) => leveled(e) || always(e)).slice(0, 8);
   return (
     <>
-      <Head title="Alerts" cli="pm auth alerts" description="Get an email when something important happens to this vault. Alerts are sent from this Mac, only while the app or pm is running." />
+      <Head title="Alerts" cli="pm auth alerts" description="Get an email when something important happens to this vault. The APM server sends the emails. Nothing is sent until you add an alert or recovery email, or sign in to an APM account." />
       <Card flush>
         <A.SettingRow icon="bell" title="Security alerts" description={m.alerts ? "On. Watchtower counts this toward your vault health." : "Off. Watchtower suggests turning this on."}><A.Switch label="Security alerts" checked={!!m.alerts} onChange={(v) => { if (v && !m.alertEmail && !email) { ui.toast({ title: "Add an email below first", tone: "neutral", icon: "mail" }); return; } act.meta(v && !m.alertEmail ? { alerts: true, alertEmail: email } : { alerts: v }); }} /></A.SettingRow>
         <A.SettingRow icon="radar" title="Unusual activity" description={<>Failed unlocks, new devices, unlocks at unusual hours, many secrets shown at once, spikes in AI agent access and signs of tampering are always recorded in Activity. With this on, serious ones also raise a security alert when alerts are on. <A.Button variant="link" onClick={() => ui.go({ view: "watchtower", tab: "activity" })}>Open Activity</A.Button></>}><A.Switch label="Unusual activity" checked={!!m.anomaly} onChange={(v) => act.meta({ anomaly: v })} /></A.SettingRow>
@@ -119,14 +133,18 @@ export function Alerts() {
       </Card>
       <Card title="What to send" cli={"pm auth level " + lvl}>
         <div className="levels">
-          {[[1, "Critical only", "Failed unlocks, serious unusual activity, recovery and destroy."], [2, "Security changes", "Critical, plus password, profile, token and policy changes."], [3, "Everything", "Every unlock and export. Noisy."]].map(([v, t, d]) => (
+          {[[1, "Critical only", "Failed unlocks, lockouts and serious unusual activity."], [2, "Security changes", "The same as level 1. Security changes are always emailed."], [3, "Everything", "Level 1, plus every item added, changed or deleted. Noisy."]].map(([v, t, d]) => (
             <button key={v} type="button" className={cx("level", lvl === v && "is-on")} disabled={!m.alerts} onClick={() => act.meta({ securityLevel: v })} aria-pressed={lvl === v ? "true" : "false"}>
               <span className="level-top"><span className="level-n">Level {v}</span>{lvl === v && <A.Icon name="check" size={14} strokeWidth={2.5} />}</span>
               <b>{t}</b><span>{d}</span>
             </button>
           ))}
         </div>
-        <div className="alert-events">{ALERT_EVENTS.map((x) => <span key={x.action} className={cx("alert-ev", x.level <= lvl && m.alerts && "is-on")}><A.Icon name={x.level <= lvl && m.alerts ? "check" : "minus"} size={12} strokeWidth={2.25} />{x.label}</span>)}</div>
+        <div className="alert-events">{ALERT_EVENTS.map((x) => <span key={x.label} className={cx("alert-ev", x.level <= lvl && m.alerts && "is-on")}><A.Icon name={x.level <= lvl && m.alerts ? "check" : "minus"} size={12} strokeWidth={2.25} />{x.label}</span>)}</div>
+      </Card>
+      <Card title="Always emailed" description={m.noticeEmail ? "At every level, to " + m.noticeEmail + ". That is your APM account email when you are signed in, otherwise the alert email while alerts are on, otherwise your recovery email." : null}>
+        {!m.noticeEmail && <NoticeHint m={m} />}
+        <div className="alert-events">{ALWAYS_EVENTS.map((x) => <span key={x.label} className={cx("alert-ev", m.noticeEmail && "is-on")}><A.Icon name={m.noticeEmail ? "check" : "minus"} size={12} strokeWidth={2.25} />{x.label}</span>)}</div>
       </Card>
       <Card title="Recent alertable events" flush>
         {recent.length === 0 ? <div className="apm-card-empty">Nothing at this level yet.</div> : recent.map((e) => (
@@ -135,7 +153,7 @@ export function Alerts() {
             <span className="mono-small">{e.action}</span>
             <span className="muted grow ellipsis">{e.details}</span>
             <span className="muted small">{U.ago(e.ts)}</span>
-            <span className="small">{m.alerts ? "Emailed" : "Logged"}</span>
+            <span className="small">{(always(e) ? m.noticeEmail : leveled(e)) ? "Emailed" : "Logged"}</span>
           </div>
         ))}
       </Card>

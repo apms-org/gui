@@ -16,6 +16,7 @@
     "start": "electron .",
     "web": "node scripts/build-renderer.mjs && node scripts/web-bridge.mjs",
     "dist": "node scripts/release.mjs",
+    "local": "node scripts/release.mjs --src ../CLI",
     "test": "node --test \"test/*.test.js\"",
     "ds:sync": "node scripts/sync-design-system.mjs",
     "icon:dev": "node scripts/render-icon.mjs"

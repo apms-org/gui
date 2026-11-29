@@ -10,6 +10,18 @@ import { Card, Head, lockMinutes, lockSummary } from "./common.jsx";
 
 const cx = U.cx;
 
+// Security emails. pm sends one after every sensitive action and puts the
+// masked address in meta.noticeEmail ("" when there is none) and in the
+// action's result as notice.
+export const noticeLine = (hint) => (hint ? "APM will email " + hint + " about this." : "");
+export const NO_NOTICE = "Add an alert email to get notified about changes like this.";
+export const noticeText = (m) => noticeLine(m && m.noticeEmail) || NO_NOTICE;
+// joins a sentence and the notice line for a toast or dialog.
+export const withNotice = (text, hint) => [text, noticeLine(hint)].filter(Boolean).join(" ");
+export function NoticeHint({ m }) {
+  return <A.Hint icon="mail">{noticeText(m)}</A.Hint>;
+}
+
 export const profileOf = (meta) => {
   if (meta.profile !== "custom" && PROFILES[meta.profile]) return Object.assign({}, PROFILES[meta.profile], { cipher: meta.cipher || PROFILES[meta.profile].cipher });
   const c = meta.custom || {};
@@ -29,7 +41,7 @@ export function Security() {
   const lastPw = disk.audit.find((e) => e.action === "MASTER_PASSWORD_CHANGED" || e.action === "RECOVERY_COMPLETED" || e.action === "PASSWORD_CHANGED");
   const choose = (id) => { if (id === m.profile) return; ui.open("reencrypt", { profile: id }); };
   const touch = (v) => {
-    if (!v) { ui.open("confirm", { title: "Turn off Touch ID?", description: "The Keychain entry that holds your master password is deleted. pm and the app both ask for the password again.", icon: "fingerprint", confirm: "Turn off", onConfirm: async () => { const r = await act.touchIdSet(false); if (r.ok) ui.toast({ title: "Touch ID removed", description: "The Keychain entry was deleted.", icon: "fingerprint" }); else ui.toast({ title: r.error, tone: "danger" }); } }); return; }
+    if (!v) { ui.open("confirm", { title: U.os("Turn off Touch ID?"), description: U.os("The Keychain entry that holds your master password is deleted. pm and the app both ask for the password again.") + " " + noticeText(m), icon: "fingerprint", confirm: "Turn off", onConfirm: async () => { const r = await act.touchIdSet(false); if (r.ok) ui.toast({ title: U.os("Touch ID removed"), description: withNotice(U.os("The Keychain entry was deleted."), r.notice), icon: "fingerprint" }); else ui.toast({ title: r.error, tone: "danger" }); } }); return; }
     ui.open("touchid-setup");
   };
   return (
@@ -39,8 +51,8 @@ export function Security() {
         footNote={lastPw ? "Last changed " + U.agoLong(lastPw.ts) : m.created ? "Not changed since the vault was created " + U.date(m.created) : "Change it any time. Recovery methods keep working."}
         cli="pm auth change" footer={<A.Button size="sm" icon="key-round" onClick={() => ui.open("change-password")} disabled={disk.readonly}>Change master password</A.Button>} />
       <Card flush cli="pm auth touchid status">
-        <A.SettingRow icon="fingerprint" title="Unlock with Touch ID" description={tid.available ? "Your master password is kept in the macOS Keychain and released only after a fingerprint check. pm uses the same entry." : "Touch ID is not available on this Mac."}>
-          <A.Switch label="Touch ID" checked={!!(tid.configured || disk.auth.touchId)} disabled={!tid.available} onChange={touch} />
+        <A.SettingRow icon="fingerprint" title={U.os("Unlock with Touch ID")} description={tid.available ? U.os("Your master password is kept in the macOS Keychain and released only after a fingerprint check. pm uses the same entry.") : U.os("Touch ID is not available on this Mac.")}>
+          <A.Switch label={U.os("Touch ID")} checked={!!(tid.configured || disk.auth.touchId)} disabled={!tid.available} onChange={touch} />
         </A.SettingRow>
       </Card>
       {typeof m.lockoutAfter === "number" && <Lockout m={m} disk={disk} />}
@@ -54,7 +66,7 @@ export function Security() {
         <A.SettingRow title="Clear clipboard" description="After you copy a secret. Only clears it if it still holds what APM copied." htmlFor="clip"><A.Select id="clip" size="sm" value={String(st.clipboard)} onChange={(v) => act.settings({ clipboard: v })} options={[{ value: "10", label: "After 10 seconds" }, { value: "30", label: "After 30 seconds" }, { value: "90", label: "After 90 seconds" }, { value: "0", label: "Never" }]} /></A.SettingRow>
       </Card>
       <Card title="Encryption profile" description="How hard each guess at your master password is. Higher profiles make every guess cost more memory and time, for you and for an attacker."
-        cli={"pm profile set " + (isCustom(m) ? "custom" : m.profile)} footNote={<span>Changing profile re-encrypts the whole vault. It takes a few seconds and is recorded in History.</span>}
+        cli={"pm profile set " + (isCustom(m) ? "custom" : m.profile)}
         footer={<A.Button size="sm" icon="sliders-horizontal" onClick={() => ui.open("profile-custom")} disabled={disk.readonly}>Custom profile…</A.Button>}>
         <div className="choice-list">
           {["standard", "hardened", "paranoid"].map((id) => {
@@ -76,7 +88,7 @@ export function Security() {
           ))}
         </div>
       </Card>
-      <Policies />
+      {!U.mobile && <Policies />}
     </>
   );
 }
@@ -93,7 +105,7 @@ function Lockout({ m, disk }) {
   const set = (v) => {
     const next = Number(v) || 0;
     if (!next) { act.meta({ lockoutAfter: 0 }); return; }
-    ui.open("confirm", { title: "Require recovery after " + next + " wrong passwords?", description: "After " + next + " wrong master passwords in a row, from pm or this app, the vault opens only with your recovery key or trustees. Waits between tries still apply before that.", icon: "life-buoy", tone: "warning", confirm: "Turn on", onConfirm: () => act.meta({ lockoutAfter: next }) });
+    ui.open("confirm", { title: "Require recovery after " + next + " wrong passwords?", description: "After " + next + " wrong master passwords in a row, from pm or this app, the vault opens only with your recovery key or trustees. Waits between tries still apply before that. " + noticeText(m), icon: "life-buoy", tone: "warning", confirm: "Turn on", onConfirm: () => act.meta({ lockoutAfter: next }) });
   };
   return (
     <Card flush>
@@ -137,6 +149,7 @@ function Policies() {
 }
 
 function TouchIdDialog({ onClose }) {
+  const meta = useStore((s) => (s.disk ? s.disk.meta : null));
   const [pw, setPw] = React.useState("");
   const [err, setErr] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
@@ -146,15 +159,16 @@ function TouchIdDialog({ onClose }) {
     const r = await act.touchIdSet(true, pw);
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
-    ui.toast({ title: "Touch ID is on", description: "Next time, unlock with your fingerprint.", icon: "fingerprint" });
+    ui.toast({ title: U.os("Touch ID is on"), description: withNotice("Next time, unlock with your fingerprint.", r.notice), icon: "fingerprint" });
     onClose();
   };
   return (
-    <A.Dialog open onClose={onClose} size="sm" icon="fingerprint" title="Set up Touch ID" description="Confirm your master password. macOS stores it in the Keychain and asks for your fingerprint before releasing it."
-      footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!pw} onClick={go}>Turn on Touch ID</A.Button></>}>
+    <A.Dialog open onClose={onClose} size="sm" icon="fingerprint" title={U.os("Set up Touch ID")} description={U.os("Confirm your master password. macOS stores it in the Keychain and asks for your fingerprint before releasing it.")}
+      footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!pw} onClick={go}>{U.os("Turn on Touch ID")}</A.Button></>}>
       <form onSubmit={(e) => { e.preventDefault(); go(); }}>
         <A.Input label="Master password" type="password" icon="lock" value={pw} onChange={(e) => { setPw(e.target.value); setErr(null); }} invalid={!!err} hint={err} autoFocus autoComplete="current-password" />
       </form>
+      {meta && <NoticeHint m={meta} />}
     </A.Dialog>
   );
 }
@@ -173,7 +187,7 @@ function ChangePasswordDialog({ onClose }) {
     const r = await act.changePassword(cur, pw);
     setBusy(false);
     if (!r.ok) { setErr(r.error); return; }
-    ui.toast({ title: "Master password changed", description: disk.auth.touchId ? "Touch ID keeps working. The Keychain entry was updated." : "Use it the next time you unlock.", icon: "key-round" });
+    ui.toast({ title: "Master password changed", description: withNotice(disk.auth.touchId ? U.os("Touch ID keeps working. The Keychain entry was updated.") : "Use it the next time you unlock.", r.notice), icon: "key-round" });
     onClose();
   };
   return (
@@ -183,6 +197,7 @@ function ChangePasswordDialog({ onClose }) {
         <A.Input label="Current master password" type="password" icon="lock" value={cur} onChange={(e) => { setCur(e.target.value); setErr(null); }} invalid={!!err} hint={err} autoFocus autoComplete="current-password" />
         <div className="divider" />
         <NewPasswordFields value={pw} confirm={cf} onValue={setPw} onConfirm={setCf} />
+        <NoticeHint m={disk.meta} />
       </form>
     </A.Dialog>
   );
@@ -207,7 +222,7 @@ function ReencryptDialog({ profile, cipher, custom, onClose }) {
   return (
     <A.Dialog open onClose={phase === "run" ? undefined : onClose} size="md" icon={phase === "done" ? "circle-check" : "shield"} tone={phase === "done" ? "success" : undefined}
       title={phase === "done" ? "Vault re-encrypted" : "Re-encrypt with " + (to.name || "custom") + "?"}
-      description={phase === "done" ? "Unlocks now take " + fmtSec(estimate(to)) + "." : "Every item is decrypted and encrypted again with new parameters. Keep the app open until it finishes."}
+      description={phase === "done" ? withNotice("Unlocks now take " + fmtSec(estimate(to)) + ".", m.noticeEmail) : "Every item is decrypted and encrypted again with new parameters. Keep the app open until it finishes. " + noticeText(m)}
       footer={phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" onClick={run}>Re-encrypt vault</A.Button></> : phase === "done" ? <A.Button variant="primary" onClick={onClose}>Done</A.Button> : null}>
       <div className="cmp">
         {row("Key derivation", from.kdf, to.kdf)}
