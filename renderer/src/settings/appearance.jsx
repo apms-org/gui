@@ -74,7 +74,7 @@ export function Appearance({ theme }) {
       <Card title="Layout" flush>
         <A.SettingRow title="Density" description="Compact fits about 30% more rows in the item list."><A.SegmentedControl label="Density" value={prefs.density || "comfortable"} onChange={(v) => store.savePrefs({ density: v })} options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]} /></A.SettingRow>
         <A.SettingRow title="Show sidebar" description="Toggle it any time with ⇧⌘B."><A.Switch label="Show sidebar" checked={prefs.sidebar !== false} onChange={(v) => store.savePrefs({ sidebar: v })} /></A.SettingRow>
-        <A.SettingRow title="Show pm commands" description="Small command chips next to settings and actions, so you can do the same thing from the terminal. Click one to copy it."><A.Switch label="Show pm commands" checked={prefs.showCli !== false} onChange={(v) => store.savePrefs({ showCli: v })} /></A.SettingRow>
+        {!U.mobile && <A.SettingRow title="Show pm commands" description="Small command chips next to settings and actions, so you can do the same thing from the terminal. Click one to copy it."><A.Switch label="Show pm commands" checked={prefs.showCli !== false} onChange={(v) => store.savePrefs({ showCli: v })} /></A.SettingRow>}
         <A.SettingRow title="Commit receipts" description="Show the History commit for each change in the confirmation toast."><A.Switch label="Commit receipts" checked={prefs.receipts !== false} onChange={(v) => store.savePrefs({ receipts: v })} /></A.SettingRow>
       </Card>
       <SiteIcons />

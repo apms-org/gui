@@ -20,7 +20,7 @@
 
   if (native) {
     window.apm = Object.freeze({
-      mode: "desktop",
+      mode: native.platform === "android" || native.platform === "ios" ? native.platform : "desktop",
       platform: native.platform,
       call: function (method, params) { return unwrap(native.call(method, params === undefined ? {} : params)); },
       on: function (event, cb) { return native.on(event, cb); },
@@ -59,7 +59,21 @@
         info: function () { return unwrap(native.touchId.info()); },
         slot: function (slot) { native.touchId.slot(slot || null); },
         cancel: function () { native.touchId.cancel(); }
-      })
+      }),
+      android: native.android ? Object.freeze({
+        autofill: function () { return unwrap(native.android.autofill()); },
+        enableAutofill: function () { return unwrap(native.android.enableAutofill()); },
+        openChromeAutofill: function () { return unwrap(native.android.openChromeAutofill()); },
+        notifySignIn: native.android.notifySignIn ? function (n) { return unwrap(native.android.notifySignIn(n || {})); } : undefined,
+        cancelSignIn: native.android.cancelSignIn ? function (id) { return unwrap(native.android.cancelSignIn(id)); } : undefined,
+        requestNotifications: native.android.requestNotifications ? function () { return unwrap(native.android.requestNotifications()); } : undefined,
+        ready: function () { native.android.ready(); }
+      }) : undefined,
+      ios: native.ios ? Object.freeze({
+        autofill: function () { return unwrap(native.ios.autofill()); },
+        enableAutofill: function () { return unwrap(native.ios.enableAutofill()); },
+        ready: function () { native.ios.ready(); }
+      }) : undefined
     });
     return;
   }

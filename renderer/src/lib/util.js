@@ -1,5 +1,5 @@
 const U={};
-U.h=React.createElement;
+U.h=(...a)=>React.createElement(...a);
 U.cx=(...a)=>a.filter(Boolean).join(" ");
 U.uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 U.clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -97,7 +97,52 @@ U.group=(ts,now)=>{
 U.n=(c,w,pl)=>c+" "+(c===1?w:(pl||w+"s"));
 U.bytes=(n)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
 U.mask=(s,keep)=>{const v=String(s||"");return "•••• "+v.slice(-(keep||4));};
-U.isMac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+U.android=!!(window.apm&&window.apm.platform==="android");
+U.ios=!!(window.apm&&window.apm.platform==="ios");
+U.mobile=U.android||U.ios;
+U.isMac=!U.mobile&&/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
 U.mod=U.isMac?"⌘":"Ctrl";
+
+// The app's copy is written for macOS. On a phone, os() swaps the Mac words
+// for the phone's: biometrics or Face ID for Touch ID, the Keystore for the
+// Keychain on Android.
+const IOS_RULES=[
+  [/Touch ID did not recognise that fingerprint\./g,"Face ID did not recognise you."],
+  [/ pm uses the same entry\./g,""],
+  [/pm and the app both ask/g,"APM asks"],
+  [/released only after a fingerprint check/g,"released only after a Face ID check"],
+  [/Touch ID/g,"Face ID"],
+  [/macOS stores it in the Keychain/g,"iOS keeps it in the Keychain"],
+  [/the macOS Keychain/g,"the iPhone Keychain"],
+  [/when your Mac sleeps or the screen locks/g,"when the iPhone locks"],
+  [/when your Mac went to sleep/g,"when the iPhone locked"],
+  [/when the Mac sleeps/g,"when the iPhone locks"],
+  [/the Mac sleeps/g,"the iPhone locks"],
+  [/another Mac/g,"another device"],
+  [/This Mac/g,"This iPhone"],
+  [/\bMac\b/g,"iPhone"]
+];
+const OS_RULES=[
+  [/Touch ID did not recognise that fingerprint\./g,"Biometrics did not recognise you."],
+  [/Unlock with Touch ID/g,"Unlock with biometrics"],
+  [/with Touch ID/g,"with biometrics"],
+  [/(^|\. )Touch ID/g,"$1Biometric unlock"],
+  [/Touch ID/g,"biometric unlock"],
+  [/ pm uses the same entry\./g,""],
+  [/pm and the app both ask/g,"APM asks"],
+  [/released only after a fingerprint check/g,"released only after a biometric check"],
+  [/macOS stores it in the Keychain/g,"Android keeps it in the Keystore"],
+  [/the macOS Keychain/g,"the Android Keystore"],
+  [/iCloud Keychain/g,"Google Password Manager"],
+  [/Keychain/g,"Keystore"],
+  [/when your Mac sleeps or the screen locks/g,"when the screen turns off"],
+  [/when your Mac went to sleep/g,"when the screen turned off"],
+  [/when the Mac sleeps/g,"when the screen turns off"],
+  [/the Mac sleeps/g,"the screen turns off"],
+  [/another Mac/g,"another device"],
+  [/This Mac/g,"This phone"],
+  [/\bMac\b/g,"phone"]
+];
+U.os=(s)=>!U.mobile||typeof s!=="string"?s:(U.ios?IOS_RULES:OS_RULES).reduce((t,[re,to])=>t.replace(re,to),s);
 
 export default U;

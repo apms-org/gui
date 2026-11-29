@@ -1,3 +1,4 @@
+import U from "./util.js";
 import { A as act } from "./store.js";
 import { ui, openUrl } from "./ui.js";
 import { getType, passwordKey } from "./types.js";
@@ -179,7 +180,7 @@ const SETTINGS_FIX = {
   recovery: { label: "Set up recovery", go: { view: "settings", section: "recovery" } },
   alerts: { label: "Turn on alerts", go: { view: "settings", section: "alerts" } },
   autolock: { label: "Set auto-lock", go: { view: "settings", section: "sessions" } },
-  touchid: { label: "Set up Touch ID", go: { view: "settings", section: "security" } },
+  touchid: { label: U.os("Set up Touch ID"), go: { view: "settings", section: "security" } },
   profile: { label: "Change profile", go: { view: "settings", section: "security" } },
   ai: { label: "Review MCP", go: { view: "settings", section: "ai" } },
   breach: { label: "Turn on breach check", go: { view: "watchtower", tab: "setup" }, anchor: "wt-breach" },

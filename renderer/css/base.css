@@ -119,3 +119,6 @@ a:hover{text-decoration:underline;text-underline-offset:2px}
 .slider-row .mono{text-align:right}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;scroll-behavior:auto!important}}
+html{-webkit-tap-highlight-color:transparent}
+@media (hover:none){button,a,[role="button"],[role="option"],[role="tab"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+@media (hover:none){.apm-tip{display:none!important}}

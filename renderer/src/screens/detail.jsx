@@ -82,6 +82,7 @@ export function Detail({ item: it }) {
   return (
     <section className="detail" aria-label={titleOf(it)}>
       <div className="detail-bar drag">
+        <A.IconButton icon="arrow-left" label="Back" className="phone-back" onClick={() => ui.select(null)} />
         <div className="crumbs nodrag">
           <button type="button" className="crumb" onClick={() => ui.go({ view: "vault", filter: "type:" + it.type })}><A.Icon name={t.icon} size={14} /><b>{t.plural}</b></button>
           <A.Icon name="chevron-right" size={12} />

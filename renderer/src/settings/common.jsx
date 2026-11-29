@@ -1,3 +1,4 @@
+import U from "../lib/util.js";
 import { A } from "../lib/ds.js";
 import { Cli } from "../ui/kit.jsx";
 
@@ -44,7 +45,7 @@ export function lockSummary(st) {
   const parts = [];
   if (idle) parts.push("after " + lockLabel(idle) + " idle");
   if (max) parts.push(lockLabel(max) + " after unlocking");
-  if (st.lockOnSleep) parts.push("when the Mac sleeps");
+  if (st.lockOnSleep) parts.push(U.os("when the Mac sleeps"));
   if (!parts.length) return "Never locks on its own. Lock it yourself with ⌘L.";
   return "Locks " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " or " + parts[parts.length - 1] : parts[0]) + ".";
 }

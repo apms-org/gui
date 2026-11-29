@@ -2,7 +2,7 @@ import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { useStore, A as act, store } from "../lib/store.js";
 import { getType, titleOf, subOf, TYPES } from "../lib/types.js";
-import { ui, useUi } from "../lib/ui.js";
+import { ui, useUi, usePhone } from "../lib/ui.js";
 import { Detail, itemMenu, SpaceChip } from "./detail.jsx";
 import { iconFor, useIcons } from "../lib/icons.js";
 import { useWt } from "../lib/watchtower.js";
@@ -57,8 +57,9 @@ export function Vault() {
   const groups = groupsOf(list, prefs, u.query, filter);
   const flat = groups.flatMap((g) => g.rows);
   const src = filter === "trash" ? disk.trash : disk.items;
+  const phone = usePhone();
   let current = src.find((i) => i.id === u.selected);
-  if (!current && !u.query && flat.length && u.multi.length < 2) current = flat[0];
+  if (!current && !phone && !u.query && flat.length && u.multi.length < 2) current = flat[0];
   const searchRef = React.useRef(null);
   const [ctx, setCtx] = React.useState(null);
   const anchor = React.useRef(null);
@@ -108,10 +109,13 @@ export function Vault() {
   const ro = session.readonly;
   const multi = u.multi.length > 1 ? u.multi : [];
 
+  if (phone && current) return filter === "trash" ? <TrashDetail it={current} /> : <Detail item={current} />;
+
   return (
     <>
       <section className="list" aria-label="Items">
         <div className="list-head drag">
+          {phone && <A.IconButton icon="panel-left" label="Library" className="phone-menu" onClick={() => ui.drawer(true)} />}
           <div className="list-title"><h1>{filterLabel(filter, disk)}</h1><span>{list.length}</span></div>
           <div className="nodrag list-actions">
             {filter === "trash" ? (
@@ -123,7 +127,7 @@ export function Vault() {
           </div>
         </div>
         <div className="list-search">
-          <A.SearchField ref={searchRef} value={u.query} onChange={(v) => { ui.query(v); }} placeholder={"Search " + (filter === "all" ? "" : filterLabel(filter, disk).toLowerCase() + ", ") + U.n(list.length, "item")} shortcut={["⌘", "F"]} />
+          <A.SearchField ref={searchRef} value={u.query} onChange={(v) => { ui.query(v); }} placeholder={"Search " + (filter === "all" ? "" : filterLabel(filter, disk).toLowerCase() + ", ") + U.n(list.length, "item")} shortcut={phone ? null : ["⌘", "F"]} />
         </div>
         {multi.length > 0 && (
           <div className="bulkbar">
@@ -161,7 +165,7 @@ export function Vault() {
         </div>
         {ctx && <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={filter === "trash" ? [{ label: "Restore", icon: "rotate-ccw", onSelect: async () => { const b = await act.restoreItems([ctx.it.id]); if (b.length) ui.toast({ title: "Restored " + titleOf(ctx.it) }); } }, { separator: true }, { label: "Delete permanently", icon: "trash-2", danger: true, onSelect: () => ui.open("delete", { ids: [ctx.it.id], trash: true }) }] : multi.length > 1 ? bulkMenu(multi) : itemMenu(ctx.it, disk)} />}
       </section>
-      {multi.length > 1 ? <Bulk ids={multi} disk={disk} /> : current ? (filter === "trash" ? <TrashDetail it={current} /> : <Detail item={current} />) : <section className="detail"><div className="detail-bar drag" /><A.EmptyState icon="mouse-pointer-click" title="Nothing selected">Choose an item on the left, or press <A.Kbd keys={["⌘", "K"]} /> to jump to one.</A.EmptyState></section>}
+      {phone ? null : multi.length > 1 ? <Bulk ids={multi} disk={disk} /> : current ? (filter === "trash" ? <TrashDetail it={current} /> : <Detail item={current} />) : <section className="detail"><div className="detail-bar drag" /><A.EmptyState icon="mouse-pointer-click" title="Nothing selected">Choose an item on the left, or press <A.Kbd keys={["⌘", "K"]} /> to jump to one.</A.EmptyState></section>}
     </>
   );
 }
@@ -214,6 +218,7 @@ function TrashDetail({ it }) {
   return (
     <section className="detail">
       <div className="detail-bar drag">
+        <A.IconButton icon="arrow-left" label="Back" className="phone-back" onClick={() => ui.select(null)} />
         <div className="crumbs nodrag"><A.Icon name="trash-2" size={14} /><b>Trash</b><A.Icon name="chevron-right" size={12} /><span className="crumb-cur">{titleOf(it)}</span></div>
         <div className="detail-actions trash-actions nodrag">
           <A.Button size="sm" variant="secondary" icon="rotate-ccw" onClick={async () => { const b = await act.restoreItems([it.id]); if (b.length) ui.toast({ title: "Restored " + titleOf(it) }); }}>Restore</A.Button>
