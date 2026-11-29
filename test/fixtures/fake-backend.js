@@ -14,9 +14,9 @@ const bridgeInfo = () => ({ token: "f".repeat(64), port: 41517, running: true, l
 const mcp = { policy: null, assistants: [{ id: "a1", name: "Claude Code", perms: ["list_vault"], bypass: "ask", bypassUntil: 0 }] };
 const snapshot = () => ({ meta: { name: "Fake vault", path: "/tmp/x.dat" }, items: [], bridge: bridgeInfo(), mcp: mcp.policy ? { policy: mcp.policy, assistants: mcp.assistants, tx: [] } : { assistants: [{ id: "a1", name: "Claude Code", perms: ["list_vault"] }], tx: [{ id: "t1", op: "add_entry", status: "pending" }] } });
 
-const acct = { signedIn: false, email: "", status: "approved", verify: false, keys: false, resent: 0, enabled: true, last: null, profile: { name: "", image: null }, lastProfile: null, devices: [{ id: "me", name: "MacBook Pro", platform: "darwin", status: "approved", lastSeen: "2030-01-01T00:00:00Z" }] };
+const acct = { signedIn: false, email: "", status: "approved", verify: false, keys: false, cloudOnly: false, resent: 0, enabled: true, last: null, profile: { name: "", image: null }, lastProfile: null, devices: [{ id: "me", name: "MacBook Pro", platform: "darwin", status: "approved", lastSeen: "2030-01-01T00:00:00Z" }] };
 const acctStatus = () => acct.signedIn
-  ? { signedIn: true, email: acct.email, device: { id: "me", name: "MacBook Pro", status: acct.status, words: acct.status === "pending" ? "harbor velvet candle orbit" : undefined }, needsEmailVerification: acct.verify, keysChanged: acct.keys || undefined, profile: acct.profile, sync: { enabled: acct.enabled, state: acct.enabled ? "idle" : "off", lastSync: 1893456000000 }, server: "https://apm.example" }
+  ? { signedIn: true, email: acct.email, cloudOnly: acct.cloudOnly, device: { id: "me", name: "MacBook Pro", status: acct.status, words: acct.status === "pending" ? "harbor velvet candle orbit" : undefined }, needsEmailVerification: acct.verify, keysChanged: acct.keys || undefined, profile: acct.profile, sync: { enabled: acct.enabled, state: acct.enabled ? "idle" : "off", lastSync: 1893456000000 }, server: "https://apm.example" }
   : { signedIn: false, sync: { enabled: false, state: "off" }, server: "https://apm.example" };
 
 process.stderr.write("fake backend ready " + process.argv.slice(2).join(" ") + "\n");
@@ -100,10 +100,10 @@ function handle(msg) {
   if (method === "account.signIn" || method === "account.signUp") {
     if (params.email === "other@example.com") return out({ id, error: { code: "wrong_password", message: "This account uses a different master password." } });
     if (params.email === "noauth@example.com") return out({ id, error: { code: "unsupported", message: "APM Sync sign-in is not set up in this build. Set APM_AUTH_URL to your Neon Auth URL." } });
-    Object.assign(acct, { signedIn: true, email: params.email, status: method === "account.signUp" ? "approved" : "pending", verify: method === "account.signUp" });
+    Object.assign(acct, { signedIn: true, email: params.email, cloudOnly: method === "account.signUp" ? !!params.cloudOnly : false, status: method === "account.signUp" ? "approved" : "pending", verify: method === "account.signUp" });
     return out({ id, result: acctStatus() });
   }
-  if (method === "account.signOut" || method === "account.delete") { Object.assign(acct, { signedIn: false, email: "", status: "approved", verify: false }); return out({ id, result: acctStatus() }); }
+  if (method === "account.signOut" || method === "account.delete") { Object.assign(acct, { signedIn: false, email: "", cloudOnly: false, status: "approved", verify: false }); return out({ id, result: acctStatus() }); }
   if (method === "account.updatePassword") { if (params.password === "bad") return out({ id, error: { code: "wrong_password", message: "wrong" } }); acct.keys = false; return out({ id, result: acctStatus() }); }
   if (method === "account.verifyEmail") { if (params.code !== "123456") return out({ id, error: { code: "invalid_code", message: "That code isn't right." } }); acct.verify = false; return out({ id, result: acctStatus() }); }
   if (method === "account.resendVerification") { if (acct.resent++) return out({ id, error: { code: "rate_limited", message: "Too many codes.", data: { retryAfter: 42 } } }); return out({ id, result: {} }); }

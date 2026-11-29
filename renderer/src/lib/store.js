@@ -579,6 +579,7 @@ export function normAccount(st) {
     needsEmailVerification: !!x.needsEmailVerification,
     keysChanged: !!x.keysChanged,
     locked: !!x.locked,
+    cloudOnly: !!x.cloudOnly,
     server: String(x.server || ""),
     profile: normProfile(x.profile),
     sync: { enabled: !!sy.enabled, state: SYNC_STATES.includes(sy.state) ? sy.state : sy.enabled ? "idle" : "off", lastSync: parseTime(sy.lastSync), error: String(sy.error || ""), progress: normProgress(sy.progress) }
@@ -632,7 +633,7 @@ A.accountStatus = async () => {
   catch (e) { if (e && olderPm(e.code, e.message)) { S.account = Object.assign({}, S.account, { supported: false }); emit(); } }
   return S.account.status;
 };
-A.signUp = (email) => acct("account.signUp", { email: String(email || "").trim() });
+A.signUp = (email, cloudOnly) => acct("account.signUp", { email: String(email || "").trim(), cloudOnly: !!cloudOnly });
 A.signIn = (email) => acct("account.signIn", { email: String(email || "").trim() });
 // Welcome, no vault yet: pm signs in, waits for approval, makes the vault with
 // the same master password and pulls. It answers when all of that is done;
@@ -651,8 +652,35 @@ A.finishSignInNew = async () => {
   if (S.disk) A.enter();
   return !!S.disk;
 };
-A.signOut = async () => { accountLeaving = true; const r = await acct("account.signOut"); accountLeaving = false; if (r.ok) ui.toast({ title: "Signed out of your APM account", description: "The vault on this device stays.", tone: "neutral", icon: "log-out" }); return r; };
-A.deleteAccount = async () => { accountLeaving = true; const r = await acct("account.delete"); accountLeaving = false; if (r.ok) ui.toast({ title: "Account deleted", description: "The vault on this device stays.", tone: "neutral", icon: "trash-2" }); return r; };
+A.signOut = async () => {
+  const wasCloudOnly = !!(S.account.status && S.account.status.cloudOnly);
+  accountLeaving = true;
+  const r = await acct("account.signOut");
+  accountLeaving = false;
+  if (r.ok) {
+    if (wasCloudOnly) {
+      S.disk = null;
+      S.session = freshSession();
+      emit();
+      await A.refreshStatus();
+      ui.toast({ title: "Signed out of your APM account", description: "No local vault copy remains on this device.", tone: "neutral", icon: "log-out" });
+    } else {
+      ui.toast({ title: "Signed out of your APM account", description: "The vault on this device stays.", tone: "neutral", icon: "log-out" });
+    }
+  }
+  return r;
+};
+A.deleteAccount = async (opts) => {
+  const wipeOtherDevices = !!(opts && opts.wipeOtherDevices);
+  accountLeaving = true;
+  const r = await acct("account.delete", { wipeOtherDevices });
+  accountLeaving = false;
+  if (r.ok) {
+    await A.refreshStatus();
+    ui.toast({ title: "Account deleted", description: "Your vault is saved locally on this device.", tone: "neutral", icon: "trash-2" });
+  }
+  return r;
+};
 A.updatePassword = async (password) => {
   const r = await acct("account.updatePassword", { password: String(password || "") });
   if (r.ok) { S.account = Object.assign({}, S.account, { keysChanged: false }); emit(); }
@@ -810,6 +838,14 @@ function accountEvents() {
   // A tapped notification (desktop or phone).
   api.on("sync.review", (d) => { A.reviewPending(d && d.id ? String(d.id) : null); });
   api.on("keys.changed", () => { S.account = Object.assign({}, S.account, { keysChanged: true }); emit(); });
+  api.on("vault.wiped", (d) => {
+    S.disk = null;
+    S.session = freshSession();
+    S.account = Object.assign({}, S.account, { status: null, devices: [], prompts: [], dismissed: [], keysChanged: false });
+    emit();
+    A.refreshStatus();
+    ui.toast({ title: "Cloud sync was cancelled", description: (d && d.reason) || "The local vault copy on this device was removed.", tone: "neutral", icon: "trash-2", duration: 6000 });
+  });
   // Status is read once at start and again on every unlock. Reading it makes
   // no network call, so a signed-out vault stays offline.
   let was = null;

@@ -560,8 +560,12 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
         ) : wait > 0 ? (
           <div className="lock-idle is-warning"><A.Icon name="clock" size={13} /><span aria-hidden="true">Try again in {clock(wait)}</span></div>
         ) : (
-          !ro && info.account ? <div className="lock-idle lock-account" title={(info.account.name ? info.account.name + " · " : "") + info.account.email}><A.Avatar name={info.account.name || info.account.email} src={info.account.image} size={16} /><span>Signed in as {info.account.email}</span></div>
-            : <div className="lock-idle"><A.Icon name="clock" size={13} />{ro ? "Will open read-only for 15 minutes" : idle}</div>
+          !ro && (info.account || (status && status.cloudEmail)) ? (
+            <div className="lock-idle lock-account" title={(info.account && info.account.name ? info.account.name + " · " : "") + ((info.account && info.account.email) || (status && status.cloudEmail) || "")}>
+              <A.Avatar name={(info.account && (info.account.name || info.account.email)) || (status && status.cloudEmail) || ""} src={info.account && info.account.image} size={16} />
+              <span>Signed in as {(info.account && info.account.email) || (status && status.cloudEmail)}</span>
+            </div>
+          ) : <div className="lock-idle"><A.Icon name="clock" size={13} />{ro ? "Will open read-only for 15 minutes" : idle}</div>
         )}
         {failures >= 3 && !needsRecovery && phase !== "open" && <p className="lock-hint">Each wait gets longer after more wrong passwords. <A.Button variant="link" onClick={onRecover}>Forgot your password?</A.Button></p>}
         <span className="apm-sr" role="status" aria-live="polite">{said}</span>

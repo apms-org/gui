@@ -127,7 +127,7 @@ function SignedIn({ acc, st }) {
   const toggle = async (on) => { setBusy("toggle"); const r = await act.syncEnabled(on); setBusy(null); if (!r.ok) ui.toast({ title: r.error, tone: "danger", icon: "triangle-alert" }); };
   const syncNow = async () => { setBusy("now"); const r = await act.syncNow(); setBusy(null); if (!r.ok) ui.toast({ title: r.error, tone: "danger", icon: "triangle-alert" }); };
   const revoke = (d) => ui.open("confirm", { title: "Revoke “" + (d.name || "this device") + "”?", description: "It stops syncing and signs out of your account the next time it connects. The vault already on it stays there.", icon: "log-out", tone: "danger", confirm: "Revoke device", onConfirm: async () => { const r = await act.deviceRevoke(d.id); if (!r.ok) ui.toast({ title: r.error, tone: "danger", icon: "triangle-alert" }); } });
-  const del = () => ui.open("confirm", { title: "Delete your APM account?", description: "This deletes the account, its device list and the encrypted copy on the server. Every device stops syncing. The vault on each device stays.", icon: "trash-2", tone: "danger", confirm: "Delete account", word: "delete", onConfirm: async () => { const r = await act.deleteAccount(); if (!r.ok) ui.toast({ title: r.error, tone: "danger", icon: "triangle-alert" }); } });
+  const del = () => ui.open("account-delete", { otherCount: others.filter((d) => d.id !== me.id).length });
   const last = sync.lastSync ? "Last synced " + since(sync.lastSync, now) + "." : "Not synced yet.";
   const statusLine = acc.keysChanged ? "Your master password was changed on another device. Enter the new one to keep syncing."
     : !sync.enabled ? "Nothing leaves this device while sync is off."
@@ -146,7 +146,9 @@ function SignedIn({ acc, st }) {
         </A.SettingRow>
       </Card>
       <Card title="Sync" flush>
-        <A.SettingRow title="Sync this vault" description="Changes upload a few seconds after you save, and changes from your other devices arrive as they happen."><A.Switch label="Sync this vault" checked={sync.enabled} disabled={busy === "toggle"} onChange={toggle} /></A.SettingRow>
+        <A.SettingRow title="Sync this vault" description={st.cloudOnly ? "Cloud-only mode: no local vault.dat is kept on this device. Changes sync directly with the cloud." : "Changes upload a few seconds after you save, and changes from your other devices arrive as they happen."}>
+          {st.cloudOnly ? <A.Badge outline>Cloud only</A.Badge> : <A.Switch label="Sync this vault" checked={sync.enabled} disabled={busy === "toggle"} onChange={toggle} />}
+        </A.SettingRow>
         <A.SettingRow title={<A.SyncStatus state={v.state} size="md">{v.word}</A.SyncStatus>} description={v.state === "syncing" && !acc.keysChanged ? <A.SyncProgress {...(v.progress || { phase: "pull", done: 0, total: 0 })} className="sync-row-progress" /> : statusLine}>
           {acc.keysChanged ? <A.Button size="sm" icon="key-round" onClick={() => ui.open("sync-password")}>Enter password</A.Button>
             : sync.enabled ? <A.Button size="sm" icon="refresh-cw" disabled={busy === "now" || v.state === "syncing"} onClick={syncNow}>Sync now</A.Button> : null}
@@ -160,7 +162,7 @@ function SignedIn({ acc, st }) {
           actions={d.id === me.id ? null : <A.Menu align="end" width={200} trigger={<A.IconButton icon="ellipsis" label={"More for " + (d.name || "this device")} />} items={[{ label: "Revoke device", icon: "log-out", danger: true, onSelect: () => revoke(d) }]} />} />)}
       </Card>
       <Card danger title="Danger zone" flush>
-        <A.SettingRow danger icon="trash-2" title="Delete your APM account" description="Deletes the account and the encrypted copy on the server. The vault on this device stays."><A.Button size="sm" variant="danger" onClick={del}>Delete account</A.Button></A.SettingRow>
+        <A.SettingRow danger icon="trash-2" title="Delete your APM account" description="Deletes the account and the encrypted copy on the server. This device keeps the local vault.dat."><A.Button size="sm" variant="danger" onClick={del}>Delete account</A.Button></A.SettingRow>
       </Card>
     </>
   );
@@ -192,14 +194,16 @@ register("account-signin", SignInDialog);
 
 function CreateDialog({ onClose }) {
   const [email, setEmail] = React.useState("");
+  const [storage, setStorage] = React.useState("cloud");
   const [bad, setBad] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState(null);
   const [sent, setSent] = React.useState(null);
+  const cloudOnly = storage === "cloud";
   const go = async () => {
     if (!email.trim() || busy) return;
     setBusy(true); setErr(null);
-    const r = await act.signUp(email);
+    const r = await act.signUp(email, cloudOnly);
     setBusy(false);
     if (!r.ok) { setErr(r.error); setBad(r.code === "invalid" || r.code === "wrong_password"); return; }
     const st = store.get().account.status;
@@ -217,6 +221,16 @@ function CreateDialog({ onClose }) {
       footer={<><A.Button onClick={onClose} disabled={busy}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!email.trim()} onClick={go}>Create account</A.Button></>}>
       <div className="stack-12">
         <A.Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); }} autoComplete="username" autoFocus invalid={bad} />
+        <div className="stack-6">
+          <span className="small muted">Vault storage on this device</span>
+          <A.SegmentedControl label="Vault storage on this device" value={storage} onChange={setStorage}
+            options={[{ value: "cloud", label: "Cloud only" }, { value: "local", label: "Keep local copy" }]} />
+          <span className="small muted">
+            {cloudOnly
+              ? "Removes local vault.dat after syncing. Requires internet to unlock; cancelling cloud restores vault.dat here."
+              : "Keeps vault.dat on this device for offline access too."}
+          </span>
+        </div>
         {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
         <ul className="sync-facts is-compact">
           <li><span className="sync-facts-icon"><A.Icon name="key-round" size={15} /></span><div><b>No new password</b><span>The account uses this vault's master password. Every device you add opens with it.</span></div></li>
@@ -227,6 +241,35 @@ function CreateDialog({ onClose }) {
   );
 }
 register("account-create", CreateDialog);
+
+function DeleteAccountDialog({ otherCount, onClose }) {
+  const [typed, setTyped] = React.useState("");
+  const [wipe, setWipe] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState(null);
+  const go = async () => {
+    if (typed.trim().toLowerCase() !== "delete" || busy) return;
+    setBusy(true); setErr(null);
+    const r = await act.deleteAccount({ wipeOtherDevices: wipe });
+    setBusy(false);
+    if (r.ok) onClose();
+    else setErr(r.error || "Could not delete account.");
+  };
+  return (
+    <A.Dialog open onClose={busy ? undefined : onClose} size="sm" icon="trash-2" tone="danger" title="Delete your APM account?"
+      description="This deletes the account, its device list and the encrypted copy on the server. This device gets the local vault.dat copy."
+      footer={<><A.Button onClick={onClose} disabled={busy}>Cancel</A.Button><A.Button variant="danger" loading={busy} disabled={typed.trim().toLowerCase() !== "delete"} onClick={go}>Delete account</A.Button></>}>
+      <div className="stack-12">
+        <A.Checkbox checked={wipe} onChange={setWipe}
+          label="Also remove the local copy from other devices"
+          description={otherCount > 0 ? "Tells your other " + U.n(otherCount, "device") + " to delete their local vault copy." : "Tells any other devices on this account to delete their local vault copy."} />
+        <A.Input label='Type "delete" to confirm' value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); }} autoFocus />
+        {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
+      </div>
+    </A.Dialog>
+  );
+}
+register("account-delete", DeleteAccountDialog);
 
 // Edit profile: a display name and a photo, shown on this account's devices.
 function ProfileDialog({ onClose }) {
