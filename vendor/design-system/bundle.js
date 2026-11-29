@@ -165,6 +165,7 @@ function SegmentedControl({options=[],value,defaultValue,onChange,label,classNam
     setThumb((t)=>t&&t.x===x&&t.w===w?t:{x,w});
   },[cur,!!picked]);
   useLayoutEffect(()=>{measure();},[measure,norm.length,extra.length]);
+  useEffect(()=>{if(!box.current||typeof ResizeObserver==="undefined")return;const ro=new ResizeObserver(()=>measure());ro.observe(box.current);return()=>ro.disconnect();},[measure]);
   useEffect(()=>{if(!document.fonts||!document.fonts.ready)return;let live=true;document.fonts.ready.then(()=>{if(live)measure();});return()=>{live=false;};},[measure]);
   const select=(v)=>{if(value==null)setInner(v);onChange&&onChange(v);};
   const onKey=(e)=>{
