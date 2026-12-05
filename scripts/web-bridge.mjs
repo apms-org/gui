@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { createSyncMock } from "./sync-mock.mjs";
@@ -9,6 +10,7 @@ import { createSyncMock } from "./sync-mock.mjs";
 const require = createRequire(import.meta.url);
 const { Backend, toEnvelopeError } = require("../electron/backend.js");
 const paths = require("../electron/paths.js");
+const mediaStream = require("../electron/media.js");
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -264,6 +266,18 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       broadcast(String(body.event || ""), body.data);
       sendJson(res, 200, { result: true });
+      return;
+    }
+    // The Vault's apm-media:// stream, served the same way under /media/ and
+    // /picked (electron/media.js), so the viewer and video thumbnails work here.
+    if (req.method === "GET" && (url.pathname.startsWith("/media/") || url.pathname === "/picked")) {
+      const range = req.headers.range;
+      const read = (p) => (syncMock && syncMock.handles("media.read") ? syncMock.call("media.read", p) : backend.call("media.read", p));
+      const r = url.pathname === "/picked"
+        ? (inSandbox(url.searchParams.get("path")) ? mediaStream.pickedResponse({ path: inSandbox(url.searchParams.get("path")), range }) : new Response("Not found", { status: 404 }))
+        : await mediaStream.itemResponse({ read, id: decodeURIComponent(url.pathname.slice(7)), range });
+      res.writeHead(r.status, Object.fromEntries(r.headers.entries()));
+      if (r.body) Readable.fromWeb(r.body).on("error", () => res.end()).pipe(res); else res.end();
       return;
     }
     if (req.method === "GET" || req.method === "HEAD") { serveStatic(req, res, url.pathname); return; }

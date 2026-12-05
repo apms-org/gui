@@ -3,7 +3,7 @@ const listeners = new Set();
 const HASH = (location.hash || "").slice(1).toLowerCase();
 
 const initialRoute = () => {
-  const m = HASH.match(/(vault|authenticator|watchtower|history|settings)(?:-([a-z]+))?/);
+  const m = HASH.match(/(vault|authenticator|watchtower|history|media|settings)(?:-([a-z]+))?/);
   if (!m) return { view: "vault", filter: "all", section: "general" };
   if (m[1] === "settings") return { view: "settings", filter: "all", section: m[2] || "general" };
   return { view: m[1], filter: "all", section: "general" };

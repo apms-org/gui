@@ -1,3 +1,5 @@
+import { createMediaMock } from "./media-mock.mjs";
+
 // A stand-in for pm's APM Sync methods (server/api/PROTOCOL.md, "Desktop RPC")
 // for `npm run web -- --mock-sync`, so every account and device state can be
 // tried before the engine has them. Nothing here talks to a server.
@@ -13,6 +15,8 @@
 //   reset                signed out, nothing stored
 //   progress {phase, done, total}  hold a sync at that point
 //   profile {name?, image?}  set the account's profile (a sample photo by default)
+//   converted            show the one-time "moved to APM Cloud" notice
+//   media {op, ...}      the Vault (scripts/media-mock.mjs)
 // Fixed answers: link code "BAD" and email codes other than 123456 fail
 // (111111 has expired), a second resend within 30s is rate limited,
 // passwords "wrong" fail, an email starting with "other" uses a different
@@ -35,14 +39,15 @@ export function createSyncMock({ broadcast, backend }) {
   let s;
   let waiters = [];
   const reset = () => {
-    s = { signedIn: false, email: "", status: "approved", words: [], needsEmailVerification: false, keysChanged: false, resentAt: 0, profile: { name: "", image: null }, progress: null, sync: { enabled: true, state: "idle", lastSync: 0, error: "" }, devices: [] };
+    s = { signedIn: false, notice: null, email: "", status: "approved", words: [], needsEmailVerification: false, keysChanged: false, resentAt: 0, profile: { name: "", image: null }, progress: null, sync: { enabled: true, state: "idle", lastSync: 0, error: "" }, devices: [] };
     waiters.forEach((w) => w.reject(Object.assign(new Error("Signed out."), { code: "cancelled" })));
     waiters = [];
   };
   reset();
+  const media = createMediaMock({ broadcast, storage: () => (s.signedIn ? "cloud" : "local") });
   const status = () => s.signedIn
-    ? { signedIn: true, email: s.email, device: Object.assign({}, me, { status: s.status }, s.status === "pending" ? { words: s.words } : {}), needsEmailVerification: s.needsEmailVerification || undefined, keysChanged: s.keysChanged || undefined, profile: s.profile, sync: { enabled: s.sync.enabled, state: s.sync.enabled && s.status === "approved" && !s.needsEmailVerification ? s.sync.state : "off", lastSync: s.sync.lastSync || undefined, error: s.sync.error || undefined, progress: s.sync.state === "syncing" && s.progress ? s.progress : undefined }, server: "https://apm.aaravmaloo.dpdns.org" }
-    : { signedIn: false, sync: { enabled: false, state: "off" }, server: "https://apm.aaravmaloo.dpdns.org" };
+    ? { signedIn: true, storage: "cloud", offlineCopy: s.status === "approved", convertedNotice: s.notice || undefined, email: s.email, device: Object.assign({}, me, { status: s.status }, s.status === "pending" ? { words: s.words } : {}), needsEmailVerification: s.needsEmailVerification || undefined, keysChanged: s.keysChanged || undefined, profile: s.profile, sync: { enabled: s.sync.enabled, state: s.sync.enabled && s.status === "approved" && !s.needsEmailVerification ? s.sync.state : "off", lastSync: s.sync.lastSync || undefined, error: s.sync.error || undefined, progress: s.sync.state === "syncing" && s.progress ? s.progress : undefined }, server: "https://apm.aaravmaloo.dpdns.org" }
+    : { signedIn: false, storage: "local", sync: { enabled: false, state: "off" }, server: "https://apm.aaravmaloo.dpdns.org" };
   const changed = () => broadcast("account.changed", { status: status() });
   const syncChanged = () => broadcast("sync.changed", { status: status() });
   const sampleDevices = () => {
@@ -120,7 +125,13 @@ export function createSyncMock({ broadcast, backend }) {
       return Object.assign(status(), snap && snap.snapshot ? { snapshot: snap.snapshot } : {});
     },
     "account.signOut": () => { reset(); return status(); },
-    "account.delete": () => { reset(); return status(); },
+    "account.delete": async () => {
+      const files = 7;
+      for (let i = 0; i <= files; i++) { broadcast("account.delete.progress", { phase: "downloading", done: i, total: files }); await sleep(260); }
+      broadcast("account.delete.progress", { phase: "writing", done: 0, total: 0 }); await sleep(500);
+      reset(); broadcast("media.changed", {}); return status();
+    },
+    "account.dismissNotice": () => { s.notice = null; return status(); },
     "account.updatePassword": (p) => { if (p.password === "wrong") fail("wrong_password", "That isn't the new master password."); s.keysChanged = false; s.sync.state = "idle"; s.sync.lastSync = Date.now(); return status(); },
     "account.verifyEmail": async (p) => { await sleep(500); if (p.code === "111111") fail("code_expired", "That code expired. Send a new one."); if (p.code !== "123456") fail("invalid_code", "That code isn't right. Check the email and try again."); s.needsEmailVerification = false; s.sync.lastSync = Date.now(); return status(); },
     "account.resendVerification": async () => { await sleep(300); const wait = 30000 - (Date.now() - s.resentAt); if (s.resentAt && wait > 0) fail("rate_limited", "Too many codes. Try again in " + Math.ceil(wait / 1000) + "s.", { retryAfter: Math.ceil(wait / 1000) }); s.resentAt = Date.now(); return {}; },
@@ -153,6 +164,8 @@ export function createSyncMock({ broadcast, backend }) {
     else if (a === "verify") { s.needsEmailVerification = false; changed(); }
     else if (a === "keys") { s.keysChanged = true; broadcast("keys.changed", { version: 2 }); }
     else if (a === "progress") { clearInterval(syncTimer); s.sync.state = "syncing"; s.progress = { phase: String(body.phase || "pull"), done: Number(body.done) || 0, total: Number(body.total) || 0 }; syncChanged(); }
+    else if (a === "converted") { s.notice = "This Mac used to keep vault.dat next to the cloud copy. Your vault and its 9 Vault files are in APM Cloud now, with an encrypted offline copy here."; changed(); }
+    else if (a === "media") return media.test(body);
     else if (a === "profile") { s.profile = { name: String(body.name == null ? "Maya Lee" : body.name), image: body.image === undefined ? SAMPLE_PHOTO : body.image }; changed(); }
     else if (a === "state") { s.sync.state = String(body.state || "idle"); s.sync.error = String(body.error || ""); if (s.sync.state === "off") s.sync.enabled = false; syncChanged(); }
     else if (a === "pending") {
@@ -165,8 +178,8 @@ export function createSyncMock({ broadcast, backend }) {
   };
 
   return {
-    handles: (method) => SYNC_METHOD.test(String(method || "")),
-    call: async (method, params) => { const fn = methods[method]; if (!fn) fail("unsupported", "unknown method " + method); return fn(params || {}); },
+    handles: (method) => SYNC_METHOD.test(String(method || "")) || media.handles(method),
+    call: async (method, params) => { if (media.handles(method)) return media.call(method, params); const fn = methods[method]; if (!fn) fail("unsupported", "unknown method " + method); return fn(params || {}); },
     test
   };
 }

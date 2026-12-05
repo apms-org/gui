@@ -34,7 +34,8 @@
       }),
       files: Object.freeze({
         write: function (path, data, opts) { return unwrap(native.files.write(path, data, opts || {})); },
-        read: function (path) { return unwrap(native.files.read(path)); }
+        read: function (path) { return unwrap(native.files.read(path)); },
+        pathFor: native.files.pathFor ? function (file) { return native.files.pathFor(file); } : undefined
       }),
       shell: Object.freeze({
         openExternal: function (url) { return unwrap(native.shell.openExternal(url)); },

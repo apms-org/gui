@@ -20,7 +20,7 @@ const DESKTOP_ONLY = ["passkeys", "ai", "developer"];
 const BASE_SECTIONS = [
   { group: "Vault", items: [
     { id: "general", label: "General", icon: "settings", keys: "name path version update behavior copy confirm density" },
-    { id: "security", label: "Security", icon: "shield", keys: "master password touch id clipboard profile argon2 cipher encryption wrong attempts lockout require recovery" },
+    { id: "security", label: "Security", icon: "shield", keys: "master password touch id clipboard profile argon2 cipher encryption wrong attempts lockout require recovery vault lock photos videos audio media gate" },
     { id: "recovery", label: "Recovery", icon: "life-buoy", keys: "email recovery key codes passkey quorum trustee shares forgot" },
     { id: "sessions", label: "Sessions", icon: "clock", keys: "auto lock autolock auto-lock inactivity idle sleep never timeout maximum unlock read-only ephemeral agent ci session revoke terminal" }
   ] },

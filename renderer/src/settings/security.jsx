@@ -57,6 +57,7 @@ export function Security() {
         </A.SettingRow>
         {typeof m.lockoutAfter === "number" && <Lockout m={m} disk={disk} />}
       </Card>
+      <VaultLock />
       <Card title="Auto-lock and clipboard" flush cli="pm autolock">
         <A.SettingRow icon="timer" title="Auto-lock" description={lockSummary(st) + " Set it for the app, pm and the browser extension in Sessions."}>
           {!lockMinutes(st.inactivity) && !lockMinutes(st.sessionTimeout) && <A.Badge size="sm" tone="warning" icon="triangle-alert">{st.lockOnSleep ? "Only on sleep" : "Never locks"}</A.Badge>}
@@ -93,6 +94,64 @@ export function Security() {
     </>
   );
 }
+
+// The Vault (photos, videos and audio) can ask again before it shows its
+// files. It is a gate in the app, not encryption: say so. A file's own
+// password is the real extra encryption.
+const VAULT_LOCK = [
+  { value: "none", label: "Off", line: "Off. The Vault opens with the rest of the vault." },
+  { value: "master", label: U.os("Touch ID or master password"), line: U.os("Asks for Touch ID or your master password before it shows the Vault.") },
+  { value: "password", label: "Vault password", line: "Asks for a separate Vault password before it shows the Vault." }
+];
+function VaultLock() {
+  const m = useStore((s) => s.media);
+  const readonly = useStore((s) => !!(s.disk && s.disk.readonly));
+  React.useEffect(() => { if (!m.loaded) act.mediaList(); }, []);
+  if (!m.supported) return null;
+  const cur = VAULT_LOCK.find((x) => x.value === m.lock.mode) || VAULT_LOCK[0];
+  return (
+    <Card title="Vault lock" flush cli={"pm vault lock " + m.lock.mode}
+      footNote={<span className="small muted">The Vault lock hides files inside APM; it doesn't encrypt them again, so your master password still opens them. To protect one file further, give it its own password in the Vault. That password really encrypts the file, and APM can't recover it.</span>}>
+      <A.SettingRow icon="images" title="Lock the Vault" description={cur.line} htmlFor="vault-lock">
+        <A.Select id="vault-lock" size="sm" value={m.lock.mode} disabled={readonly} onChange={(v) => { if (v !== m.lock.mode) ui.open("vault-lock", { mode: v }); }} options={VAULT_LOCK.map((x) => ({ value: x.value, label: x.label }))} />
+      </A.SettingRow>
+    </Card>
+  );
+}
+
+function VaultLockDialog({ mode, onClose }) {
+  const [current, setCurrent] = React.useState("");
+  const [pw, setPw] = React.useState("");
+  const [again, setAgain] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState(null);
+  const needNew = mode === "password";
+  const mismatch = needNew && again && pw !== again;
+  const ok = current && (!needNew || (pw && pw === again));
+  const label = (VAULT_LOCK.find((x) => x.value === mode) || VAULT_LOCK[0]).label;
+  const save = async () => {
+    if (!ok || busy) return;
+    setBusy(true); setErr(null);
+    const r = await act.mediaSetLock(mode, { current, password: pw });
+    setBusy(false);
+    if (!r.ok) { setErr(r.code === "wrong_password" ? "That isn't your master password." : r.error); return; }
+    ui.toast({ title: mode === "none" ? "Vault lock turned off" : "Vault lock: " + label, icon: mode === "none" ? "lock-open" : "lock" });
+    onClose();
+  };
+  return (
+    <A.Dialog open onClose={busy ? undefined : onClose} size="sm" icon={mode === "none" ? "lock-open" : "lock"} title={mode === "none" ? "Turn off the Vault lock?" : "Lock the Vault with " + (mode === "password" ? "a Vault password" : U.os("Touch ID or your master password"))}
+      description={mode === "none" ? "The Vault will open with the rest of the vault. Files with their own password stay encrypted." : mode === "password" ? "Pick a password only for the Vault. It hides the Vault in APM; your master password can still open the files." : "The Vault asks again before it shows its files, until APM locks."}
+      footer={<><A.Button onClick={onClose} disabled={busy}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!ok} onClick={save}>{mode === "none" ? "Turn off" : "Save lock"}</A.Button></>}>
+      <div className="stack-12">
+        <A.Input label="Master password" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !needNew) save(); }} autoComplete="current-password" autoFocus />
+        {needNew && <A.Input label="New Vault password" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />}
+        {needNew && <A.Input label="Type it again" type="password" value={again} onChange={(e) => setAgain(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }} autoComplete="new-password" invalid={!!mismatch} hint={mismatch ? "The passwords don't match." : null} hintTone={mismatch ? "danger" : undefined} />}
+        {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
+      </div>
+    </A.Dialog>
+  );
+}
+register("vault-lock", VaultLockDialog);
 
 // Opt-in: after N wrong master passwords in a row the vault opens only with
 // recovery. Off, wrong passwords only make the next try wait. Only the

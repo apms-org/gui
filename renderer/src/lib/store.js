@@ -12,6 +12,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
 const DEFAULT_PREFS = { theme: "system", customThemes: [], sidebar: true, density: "comfortable", space: "all", sort: "recent", view: "vault", lastItem: null, showCli: true, receipts: true, vaults: {}, keys: {} };
 const DEFAULT_SETTINGS = { sessionTimeout: "60", inactivity: "15", lockOnSleep: true, clipboard: "30", copyOnClick: true, confirmDelete: true, showTypeIcons: true, openOnLaunch: "all", siteIcons: "on" };
 
+const freshMedia = () => ({ supported: null, loaded: false, items: [], storage: "local", usage: null, lock: { mode: "none", open: true }, progress: null });
 const freshSession = () => ({ unlocked: false, readonly: false, readonlyUntil: 0, unlockedAt: 0, lastActive: Date.now(), lockedAt: 0, lockReason: "" });
 
 const SAVED_PREFS = read(PREFS) || {};
@@ -32,7 +33,10 @@ const S = {
   // APM Sync. Stays empty, and nothing about it shows, until you sign in.
   // prompts: devices asking to join, shown one at a time over any view.
   // dismissed: closed without a decision; they come back on the next unlock.
-  account: { supported: null, status: null, devices: [], prompts: [], dismissed: [], keysChanged: false },
+  account: { supported: null, status: null, devices: [], prompts: [], dismissed: [], keysChanged: false, deleting: null },
+  // The Vault: photos, videos and audio (media.*). supported stays null until
+  // pm answers, and false for a pm without it.
+  media: freshMedia(),
   v: 0
 };
 const emit = () => { S.v++; listeners.forEach((l) => l()); };
@@ -148,6 +152,11 @@ function friendly(e) {
   if (code === "locked") return "The vault is locked.";
   if (code === "readonly") return "This session is read-only.";
   if (code === "network") return "Could not connect. Check your connection and try again.";
+  if (code === "media_locked") return "The Vault is locked. Unlock it to see its files.";
+  if (code === "file_locked") return "This file has its own password. Enter it to open the file.";
+  if (code === "wrong_password") return "That password isn't right.";
+  if (code === "quota_exceeded") { const q = S.media.usage && S.media.usage.quota; return "Your APM Cloud storage is full" + (q ? " (" + U.size(q) + ")" : "") + ". Delete files to make room."; }
+  if (code === "offline") return "APM can't reach APM Cloud. Check your connection and try again.";
   return (e && e.message) || "Something went wrong.";
 }
 
@@ -178,6 +187,7 @@ function dropSession(reason) {
   const was = S.session.unlocked;
   S.session = Object.assign(freshSession(), { lockedAt: Date.now(), lockReason: reason || "manual" });
   S.disk = null;
+  S.media = Object.assign(freshMedia(), { supported: S.media.supported });
   ui.close(); ui.cmd(false); ui.quick(null); ui.edit(null); ui.setMulti([]);
   if (was) A.refreshStatus();
   emit();
@@ -260,6 +270,7 @@ A.boot = async () => {
   api.on("backend.exit", (d) => { S.phase = "fatal"; S.fatal = "The APM backend stopped" + (d && d.message ? ": " + d.message : ".") + " Restart the app."; S.disk = null; S.session = freshSession(); emit(); });
   api.on("power", (d) => { const st = S.disk && S.disk.settings; if (!S.session.unlocked || !st) return; if (st.lockOnSleep && d && (d.state === "suspend" || d.state === "lock-screen")) A.lock("sleep"); });
   accountEvents();
+  mediaEvents();
 };
 
 A.refreshStatus = async () => { try { S.status = await call("vault.status"); emit(); } catch (e) {} return S.status; };
@@ -579,6 +590,10 @@ export function normAccount(st) {
     keysChanged: !!x.keysChanged,
     locked: !!x.locked,
     cloudOnly: !!x.cloudOnly,
+    // Signed in means the vault lives in APM Cloud; an older pm only says cloudOnly.
+    storage: x.storage === "cloud" || x.storage === "local" ? x.storage : x.cloudOnly ? "cloud" : "local",
+    offlineCopy: !!x.offlineCopy,
+    convertedNotice: x.convertedNotice ? String(x.convertedNotice) : null,
     server: String(x.server || ""),
     profile: normProfile(x.profile),
     sync: { enabled: !!sy.enabled, state: SYNC_STATES.includes(sy.state) ? sy.state : sy.enabled ? "idle" : "off", lastSync: parseTime(sy.lastSync), error: String(sy.error || ""), progress: normProgress(sy.progress) }
@@ -632,7 +647,9 @@ A.accountStatus = async () => {
   catch (e) { if (e && olderPm(e.code, e.message)) { S.account = Object.assign({}, S.account, { supported: false }); emit(); } }
   return S.account.status;
 };
-A.signUp = (email, cloudOnly) => acct("account.signUp", { email: String(email || "").trim(), cloudOnly: !!cloudOnly });
+// Every account keeps the vault in APM Cloud; signing up moves it there.
+A.signUp = (email) => acct("account.signUp", { email: String(email || "").trim() });
+A.dismissNotice = () => acct("account.dismissNotice");
 A.signIn = (email) => acct("account.signIn", { email: String(email || "").trim() });
 // Welcome, no vault yet: pm signs in, waits for approval, makes the vault with
 // the same master password and pulls. It answers when all of that is done;
@@ -651,8 +668,11 @@ A.finishSignInNew = async () => {
   if (S.disk) A.enter();
   return !!S.disk;
 };
+// Signing out of a cloud vault erases the encrypted offline copy too, so
+// nothing of the vault stays on this device.
 A.signOut = async () => {
-  const wasCloudOnly = !!(S.account.status && S.account.status.cloudOnly);
+  const st = S.account.status;
+  const wasCloudOnly = !!(st && (st.cloudOnly || st.storage === "cloud"));
   accountLeaving = true;
   const r = await acct("account.signOut");
   accountLeaving = false;
@@ -662,21 +682,26 @@ A.signOut = async () => {
       S.session = freshSession();
       emit();
       await A.refreshStatus();
-      ui.toast({ title: "Signed out of your APM account", description: "No local vault copy remains on this device.", tone: "neutral", icon: "log-out" });
+      ui.toast({ title: "Signed out of your APM account", description: "The vault is no longer on this device. Sign in again to get it back.", tone: "neutral", icon: "log-out" });
     } else {
       ui.toast({ title: "Signed out of your APM account", description: "The vault on this device stays.", tone: "neutral", icon: "log-out" });
     }
   }
   return r;
 };
-A.deleteAccount = async (opts) => {
-  const wipeOtherDevices = !!(opts && opts.wipeOtherDevices);
+// pm downloads everything, Vault files included, writes vault.dat on this
+// device and wipes every other device. Progress comes as
+// account.delete.progress.
+A.deleteAccount = async () => {
   accountLeaving = true;
-  const r = await acct("account.delete", { wipeOtherDevices });
+  S.account = Object.assign({}, S.account, { deleting: { phase: "downloading", done: 0, total: 0 } }); emit();
+  const r = await acct("account.delete", {});
   accountLeaving = false;
+  S.account = Object.assign({}, S.account, { deleting: null }); emit();
   if (r.ok) {
     await A.refreshStatus();
-    ui.toast({ title: "Account deleted", description: "Your vault is saved locally on this device.", tone: "neutral", icon: "trash-2" });
+    A.mediaList();
+    ui.toast({ title: "Account deleted", description: "The vault and its Vault files are saved on this device.", tone: "neutral", icon: "trash-2" });
   }
   return r;
 };
@@ -836,6 +861,12 @@ function accountEvents() {
   api.on("device.decided", (d) => { if (d && d.id) { forgetDevice(String(d.id)); dropPrompt(String(d.id)); if (S.session.unlocked) A.devicesList(); } });
   // A tapped notification (desktop or phone).
   api.on("sync.review", (d) => { A.reviewPending(d && d.id ? String(d.id) : null); });
+  api.on("account.delete.progress", (d) => {
+    if (!S.account.deleting || !d) return;
+    const total = Math.max(0, Math.floor(Number(d.total) || 0));
+    S.account = Object.assign({}, S.account, { deleting: { phase: d.phase === "writing" ? "writing" : "downloading", done: Math.min(Math.max(0, Math.floor(Number(d.done) || 0)), total || Infinity), total } });
+    emit();
+  });
   api.on("keys.changed", () => { S.account = Object.assign({}, S.account, { keysChanged: true }); emit(); });
   api.on("vault.wiped", (d) => {
     S.disk = null;
@@ -857,4 +888,88 @@ function accountEvents() {
     A.accountStatus().then((st) => { if (st && st.signedIn && st.device && st.device.status === "approved" && S.session.unlocked) A.devicesList(); });
   });
   A.accountStatus();
+}
+
+// The Vault (CONTRACT, "Desktop RPC", media.*). pm encrypts, uploads and
+// streams; the app lists, picks files and shows them. While the Vault lock is
+// closed pm lists nothing, so no names leak.
+const MEDIA_TYPES = ["photo", "video", "audio"];
+export function normMediaItem(m) {
+  const x = m || {};
+  return {
+    id: String(x.id || ""),
+    type: MEDIA_TYPES.includes(x.type) ? x.type : "photo",
+    name: String(x.name || x.fileName || "Untitled"),
+    fileName: String(x.fileName || x.name || ""),
+    mime: String(x.mime || ""),
+    size: Math.max(0, Number(x.size) || 0),
+    // Seconds, when pm knows a video's or a recording's length.
+    duration: Math.max(0, Number(x.duration) || 0),
+    addedAt: parseTime(x.addedAt),
+    thumb: typeof x.thumb === "string" && /^data:image\//.test(x.thumb) ? x.thumb : null,
+    locked: !!x.locked,
+    remote: !!x.remote,
+    space: String(x.space || "")
+  };
+}
+export function normMedia(r) {
+  const x = r || {};
+  const lock = x.lock || {};
+  const mode = ["none", "master", "password"].includes(lock.mode) ? lock.mode : "none";
+  const u = x.usage;
+  return {
+    items: (Array.isArray(x.items) ? x.items : []).map(normMediaItem).filter((m) => m.id).sort((a, b) => b.addedAt - a.addedAt),
+    storage: x.storage === "cloud" ? "cloud" : "local",
+    usage: u && Number(u.quota) > 0 ? { used: Math.max(0, Number(u.used) || 0), quota: Number(u.quota) } : null,
+    lock: { mode, open: mode === "none" ? true : !!lock.open }
+  };
+}
+const setMedia = (patch) => { S.media = Object.assign({}, S.media, patch); emit(); };
+A.mediaList = async () => {
+  if (!api || !S.session.unlocked) return S.media;
+  try { setMedia(Object.assign({ supported: true, loaded: true }, normMedia(await call("media.list")))); }
+  catch (e) {
+    if (e && olderPm(e.code, e.message)) setMedia({ supported: false, loaded: true });
+    else if (e && e.code === "media_locked") setMedia({ supported: true, loaded: true, items: [], lock: Object.assign({}, S.media.lock, { open: false }) });
+  }
+  return S.media;
+};
+// Quiet: each screen words its own errors.
+const mediaRun = (method, params) => run(method, params, { quiet: true });
+A.mediaUnlockGate = async (o) => {
+  const r = await mediaRun("media.unlockGate", o && o.biometric ? { biometric: true } : { password: String((o && o.password) || "") });
+  if (r.ok) await A.mediaList();
+  return r;
+};
+A.mediaLockGate = async () => { const r = await mediaRun("media.lockGate", {}); await A.mediaList(); return r; };
+A.mediaSetLock = async (mode, opts) => {
+  const p = { mode, current: String((opts && opts.current) || "") };
+  if (mode === "password") p.password = String((opts && opts.password) || "");
+  const r = await mediaRun("media.setLock", p);
+  if (r.ok) await A.mediaList();
+  return r;
+};
+A.mediaAdd = (path, o) => mediaRun("media.add", Object.assign({ path }, o || {}));
+A.mediaUnlockFile = (id, password) => mediaRun("media.unlockFile", { id, password: String(password || "") });
+A.mediaSetFilePassword = (id, password, current) => mediaRun("media.setFilePassword", Object.assign({ id, password: password ? String(password) : null }, current ? { current: String(current) } : {}));
+A.mediaRename = (id, name) => mediaRun("media.rename", { id, name: String(name || "").trim() });
+A.mediaDelete = (id) => mediaRun("media.delete", { id });
+A.mediaExport = async (it) => {
+  const path = await api.dialog.save({ title: "Export " + it.fileName, defaultPath: it.fileName || it.name });
+  if (!path) return { ok: false, cancelled: true };
+  const r = await mediaRun("media.export", { id: it.id, path });
+  if (r.ok) ui.toast({ title: "Exported " + path.split(/[\\/]/).pop(), description: "Saved without encryption.", icon: "download", action: U.mobile ? undefined : { label: "Show", onClick: () => api.shell.showItemInFolder(path) } });
+  return r;
+};
+
+function mediaEvents() {
+  let timer = null;
+  api.on("media.changed", () => { clearTimeout(timer); timer = setTimeout(() => A.mediaList(), 120); });
+  api.on("media.progress", (d) => {
+    if (!d) return;
+    const total = Math.max(0, Number(d.total) || 0);
+    setMedia({ progress: { id: String(d.id || ""), phase: d.phase === "uploading" ? "uploading" : "encrypting", done: Math.min(Math.max(0, Number(d.done) || 0), total || Infinity), total } });
+  });
+  let was = null;
+  listeners.add(() => { const u = S.session.unlocked; if (u === was) return; was = u; if (u) A.mediaList(); });
 }

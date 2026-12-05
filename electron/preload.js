@@ -1,6 +1,6 @@
 "use strict";
 
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const listeners = new Map();
 
@@ -40,7 +40,9 @@ contextBridge.exposeInMainWorld("apmNative", {
   },
   files: {
     write: (path, data, opts) => invoke("apm:files-write", path, data, opts || {}),
-    read: (path) => invoke("apm:files-read", path)
+    read: (path) => invoke("apm:files-read", path),
+    // The path of a file dropped on the window, for media.add.
+    pathFor: (file) => { try { return webUtils.getPathForFile(file) || ""; } catch (err) { return ""; } }
   },
   shell: {
     openExternal: (url) => invoke("apm:shell-open", url),

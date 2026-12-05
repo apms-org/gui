@@ -12,6 +12,7 @@ const { SignInNotifier } = require("./signin-notify");
 const { CliInstaller, bundleRootFor } = require("./cli-install");
 const paths = require("./paths");
 const { buildMenu, aboutOptions, menuKeys, APP_NAME } = require("./menu");
+const media = require("./media");
 
 const SCHEME = "app";
 const HOST = "bundle";
@@ -26,7 +27,8 @@ const userDataOverride = process.env.APM_USER_DATA_DIR;
 app.setPath("userData", userDataOverride ? path.resolve(userDataOverride) : path.join(app.getPath("appData"), "APM Desktop"));
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+  { scheme: media.SCHEME, privileges: media.PRIVILEGES }
 ]);
 
 let mainWindow = null;
@@ -408,6 +410,16 @@ function registerProtocol() {
   });
 }
 
+// Vault files for <img>, <video> and <audio>, decrypted by pm a slice at a
+// time and never written to disk (electron/media.js).
+function registerMediaProtocol() {
+  protocol.handle(media.SCHEME, media.handler({
+    read: (p) => backend.call("media.read", p, { timeout: 60000 }),
+    canRead: (p) => validPath(p) && approvedRead.has(p),
+    origin: SCHEME + "://" + HOST
+  }));
+}
+
 function lockDownSession() {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
@@ -548,6 +560,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     lockDownSession();
     registerProtocol();
+    registerMediaProtocol();
     registerIpc();
     startBackend();
     applyAbout();

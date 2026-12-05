@@ -11,6 +11,7 @@ import { DialogHost } from "./dialogs.jsx";
 import { Authenticator } from "./authenticator.jsx";
 import { Watchtower } from "./watchtower.jsx";
 import { History } from "./history.jsx";
+import { Media } from "./media.jsx";
 import { Settings } from "../settings/settings.jsx";
 import { copied } from "./fields.jsx";
 import { linkedTotp } from "./detail.jsx";
@@ -33,6 +34,7 @@ function Sidebar({ theme, onTheme, phone }) {
   const pick = (filter) => { ui.go({ view: "vault", filter }); ui.query(""); };
   const pendingAi = disk.mcp.tx.filter((t) => t.status === "pending").length;
   const watch = attention(useWt());
+  const media = useStore((s) => s.media);
   return (
     <aside className="side" aria-label="Sidebar">
       <div className="side-top drag">
@@ -49,6 +51,7 @@ function Sidebar({ theme, onTheme, phone }) {
           <A.NavItem icon="layers" label="All items" count={disk.items.filter(within).length} active={r.view === "vault" && r.filter === "all"} onClick={() => pick("all")} />
           <A.NavItem icon="star" label="Favorites" count={disk.items.filter((i) => i.fav && within(i)).length} active={r.view === "vault" && r.filter === "fav"} onClick={() => pick("fav")} />
           <A.NavItem icon="timer" label="Authenticator" count={disk.items.filter((i) => (i.type === "totp" || (i.type === "password" && i.f.totp)) && within(i)).length} active={r.view === "authenticator"} onClick={() => ui.go({ view: "authenticator" })} />
+          {media.supported && <A.NavItem icon="images" label="Vault" count={media.lock.open ? media.items.length : null} active={r.view === "media"} onClick={() => ui.go({ view: "media" })} />}
           <A.NavItem icon="radar" label="Watchtower" badge={watch.count ? { tone: watch.critical ? "danger" : "warning", text: String(watch.count) } : null} dot={watch.activity ? { tone: watch.activityCritical ? "danger" : "warning", label: U.n(watch.activity, "activity event") + " to review" } : null} count={watch.count || watch.activity ? null : 0} active={r.view === "watchtower"} onClick={() => ui.go({ view: "watchtower" })} />
           <A.NavItem icon="history" label="History" active={r.view === "history"} onClick={() => ui.go({ view: "history" })} />
         </nav>
@@ -70,6 +73,7 @@ function Sidebar({ theme, onTheme, phone }) {
 const TABS = [
   { view: "vault", icon: "layers", label: "Vault" },
   { view: "authenticator", icon: "timer", label: "Codes" },
+  { view: "media", icon: "images", label: "Media" },
   { view: "watchtower", icon: "radar", label: "Watchtower" },
   { view: "settings", icon: "settings", label: "Settings" }
 ];
@@ -82,10 +86,11 @@ function pickTab(v, view) {
 
 function TabBar({ view }) {
   const watch = attention(useWt());
+  const hasMedia = useStore((s) => !!s.media.supported);
   const pick = (v) => pickTab(v, view);
   return (
     <nav className="tabbar" aria-label="Main">
-      {TABS.map((t) => (
+      {TABS.filter((t) => t.view !== "media" || hasMedia).map((t) => (
         <button key={t.view} type="button" className={cx("tab", view === t.view && "is-active")} aria-current={view === t.view ? "page" : undefined} onClick={() => pick(t.view)}>
           <span className="tab-icon"><A.Icon name={t.icon} size={22} />{t.view === "watchtower" && watch.count > 0 && <i className={cx("tab-badge", watch.critical && "is-danger")}>{watch.count > 99 ? "99+" : watch.count}</i>}</span>
           <span className="tab-label">{t.label}</span>
@@ -111,6 +116,7 @@ function CommandHost({ disk, onTheme }) {
     { label: "Watchtower activity", icon: "activity", keywords: "unusual activity failed unlocks anomaly events", onSelect: () => ui.go({ view: "watchtower", tab: "activity" }) },
     { label: "Trust scores", icon: "gauge", keywords: "watchtower trust risk", onSelect: () => ui.go({ view: "watchtower", tab: "trust" }) },
     { label: "History", icon: "history", kbd: K.kbdAt("view", 3, keys), onSelect: () => ui.go({ view: "history" }) },
+    ...(store.get().media.supported ? [{ label: "Vault", icon: "images", keywords: "photos videos audio media files gallery pictures", onSelect: () => ui.go({ view: "media" }) }] : []),
     { label: "Trash", icon: "trash-2", onSelect: () => ui.go({ view: "vault", filter: "trash" }) },
     ...TYPES.map((t) => ({ label: t.plural, icon: t.icon, keywords: "type " + t.label, onSelect: () => ui.go({ view: "vault", filter: "type:" + t.id }) }))
   ];
@@ -337,6 +343,7 @@ export function Shell({ theme, onTheme }) {
           {view === "authenticator" && <Authenticator />}
           {view === "watchtower" && <Watchtower />}
           {view === "history" && <History />}
+          {view === "media" && <Media />}
           {view === "settings" && <Settings theme={theme} onTheme={onTheme} />}
         </div>
         {!nativeIos && !pushed && <TabBar view={view} />}
@@ -355,6 +362,7 @@ export function Shell({ theme, onTheme }) {
         {view === "authenticator" && <Authenticator />}
         {view === "watchtower" && <Watchtower />}
         {view === "history" && <History />}
+        {view === "media" && <Media />}
         {view === "settings" && <Settings theme={theme} onTheme={onTheme} />}
       </div>
       {/* After .main: Electron applies app-region in DOM order, so this no-drag must come after the list header's drag. */}
