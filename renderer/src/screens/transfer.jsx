@@ -1,7 +1,7 @@
 import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { useStore, A as act } from "../lib/store.js";
-import { TYPES, getType, titleOf } from "../lib/types.js";
+import { TYPES, getType, titleOf, isSecretKind } from "../lib/types.js";
 import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { iconFor, useIcons } from "../lib/icons.js";
@@ -102,7 +102,7 @@ export function compareRows(row, left) {
     if (!l && !r) return;
     const c = changes[k];
     const kind = c ? c.kind : l === r ? "same" : !l ? "added" : !r ? "same" : "changed";
-    const secret = (c && c.secret) || ["password", "secret", "secretBlock", "totp", "codes"].includes(def.kind);
+    const secret = (c && c.secret) || isSecretKind(def.kind);
     out.push({ key: k, label: def.label || (c && c.label) || k, left: l, right: r, secret, mono: !!def.mono || def.kind === "secretBlock", kind });
   });
   return out;

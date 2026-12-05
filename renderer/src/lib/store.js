@@ -1,6 +1,7 @@
 import U from "./util.js";
 import { ui } from "./ui.js";
 import { titleOf } from "./types.js";
+import { clean as cleanKeys } from "./keys.js";
 
 const api = window.apm;
 const PREFS = "apm-desktop-prefs-v1";
@@ -8,10 +9,12 @@ const listeners = new Set();
 const read = (k) => { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
-const DEFAULT_PREFS = { theme: "system", customThemes: [], sidebar: true, sounds: true, density: "comfortable", space: "all", sort: "recent", view: "vault", lastItem: null, showCli: true, receipts: true, vaults: {} };
+const DEFAULT_PREFS = { theme: "system", customThemes: [], sidebar: true, density: "comfortable", space: "all", sort: "recent", view: "vault", lastItem: null, showCli: true, receipts: true, vaults: {}, keys: {} };
 const DEFAULT_SETTINGS = { sessionTimeout: "60", inactivity: "15", lockOnSleep: true, clipboard: "30", copyOnClick: true, confirmDelete: true, showTypeIcons: true, openOnLaunch: "all", siteIcons: "on" };
 
 const freshSession = () => ({ unlocked: false, readonly: false, readonlyUntil: 0, unlockedAt: 0, lastActive: Date.now(), lockedAt: 0, lockReason: "" });
+
+const SAVED_PREFS = read(PREFS) || {};
 
 const S = {
   phase: "boot",
@@ -19,7 +22,8 @@ const S = {
   info: null,
   status: null,
   disk: null,
-  prefs: Object.assign({}, DEFAULT_PREFS, read(PREFS) || {}),
+  // keys: custom keyboard shortcuts, { [command id]: combo | null } (see keys.js).
+  prefs: Object.assign({}, DEFAULT_PREFS, SAVED_PREFS, { keys: cleanKeys(SAVED_PREFS.keys) }),
   session: freshSession(),
   pair: null,
   seen: null,
@@ -64,7 +68,7 @@ function normTx(t) {
 // MCP settings (mcp_policy.json). A pm without them sends no policy: the defaults show and `known` is false.
 export const MCP_DEFAULT_PERMS = ["list_vault", "search_vault", "get_entry", "decrypt_entry", "get_totp", "generate_password", "add_entry", "edit_entry", "delete_entry", "tx_list", "tx_abort"];
 export const MCP_EXPIRY = [5, 15, 30, 60];
-function normPolicy(p) {
+function normMcpPolicy(p) {
   const known = !!(p && typeof p === "object");
   const x = known ? p : {};
   const exp = Number(x.expiryMinutes);
@@ -80,7 +84,7 @@ function normPolicy(p) {
 }
 function normalize(d) {
   const x = Object.assign({}, d);
-  x.meta = Object.assign({ name: "Personal vault", path: "", created: 0, modified: 0, profile: "standard", custom: null, cipher: "AES-256-GCM", securityLevel: 1, alerts: false, alertEmail: "", anomaly: false, breachCheck: false, policy: null, activeSpace: "", version: "" }, d.meta || {});
+  x.meta = Object.assign({ name: "Personal vault", path: "", created: 0, modified: 0, profile: "standard", custom: null, cipher: "AES-256-GCM", securityLevel: 1, alerts: false, alertEmail: "", anomaly: false, breachCheck: false, activeSpace: "", version: "" }, d.meta || {});
   x.auth = Object.assign({ touchId: false, touchIdAvailable: false }, d.auth || {});
   x.items = arr(d.items).map(normItem);
   x.trash = arr(d.trash).map(normItem);
@@ -93,10 +97,9 @@ function normalize(d) {
   const r = d.recovery || {};
   x.recovery = Object.assign({ email: "", emailVerified: false, key: false, keyCreated: 0, codesCreated: 0, passkey: false, quorum: null }, r, { codes: r.codes && !Array.isArray(r.codes) ? r.codes : { total: arr(r.codes).length, unused: arr(r.codes).filter((c) => !c.used).length } });
   const m = d.mcp || {};
-  x.mcp = Object.assign({ enabled: false, clients: {} }, m, { tokens: arr(m.tokens), tx: arr(m.tx).map(normTx), assistants: arr(m.assistants).map(normAssistant), clients: m.clients || {}, policy: normPolicy(m.policy) });
+  x.mcp = Object.assign({ enabled: false, clients: {} }, m, { tokens: arr(m.tokens), tx: arr(m.tx).map(normTx), assistants: arr(m.assistants).map(normAssistant), clients: m.clients || {}, policy: normMcpPolicy(m.policy) });
   x.sessions = arr(d.sessions);
   x.cliSession = d.cliSession || { active: false };
-  x.policies = arr(d.policies);
   x.totpOrder = arr(d.totpOrder);
   x.newerFormat = d.newerFormat != null ? !!d.newerFormat : !!(S.status && S.status.newerFormat);
   x.readonly = !!d.readonly || x.newerFormat;
@@ -173,7 +176,6 @@ async function run(method, params, opts) {
 
 function dropSession(reason) {
   const was = S.session.unlocked;
-  if (was) play("lock");
   S.session = Object.assign(freshSession(), { lockedAt: Date.now(), lockReason: reason || "manual" });
   S.disk = null;
   ui.close(); ui.cmd(false); ui.quick(null); ui.edit(null); ui.setMulti([]);
@@ -181,7 +183,6 @@ function dropSession(reason) {
   emit();
 }
 
-const play = (name) => { if (!S.prefs.sounds) return; try { const a = new Audio("sounds/" + name + ".mp3"); a.volume = 0.45; a.play().catch(() => {}); } catch (e) {} };
 
 async function loadSnapshot() {
   const r = await call("vault.snapshot");
@@ -237,7 +238,7 @@ A.boot = async () => {
     S.failedSince = (d && d.failedSince) || null;
     const failed = !!(S.failedSince && Number(S.failedSince.count) > 0);
     A.enter();
-    if (!failed) ui.toast({ title: "Unlocked from the browser", description: d && d.via === "browser-touchid" ? U.os("With Touch ID") : null, tone: "neutral", icon: "lock-open" });
+    if (!failed && !U.mobile) ui.toast({ title: "Unlocked from the browser", description: d && d.via === "browser-touchid" ? U.os("With Touch ID") : null, tone: "neutral", icon: "lock-open" });
   });
   api.on("bridge.pair", (d) => { const p = normPair(d); if (!p) return; S.pair = p; emit(); });
   api.on("bridge.pairDone", (d) => { if (d && d.id) endPair(String(d.id), d.status); });
@@ -322,7 +323,6 @@ function noticeFailed() {
 }
 A.enter = (opts) => {
   S.session = Object.assign(freshSession(), { unlocked: true, unlockedAt: Date.now(), lastActive: Date.now() });
-  play("unlock");
   if (opts && opts.readonly) A.readonly(opts.readonly);
   emit();
   noticeFailed();
@@ -414,7 +414,6 @@ A.touchIdSet = async (on, password) => {
   await A.refreshStatus();
   return r;
 };
-A.policy = (name) => (name ? run("policy.load", { name }) : run("policy.clear"));
 
 A.recoveryEmailStart = (email) => run("recovery.email.start", { email }, { quiet: true });
 A.recoveryEmailVerify = (code) => run("recovery.email.verify", { code }, { quiet: true });

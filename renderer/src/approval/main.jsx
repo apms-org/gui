@@ -104,7 +104,7 @@ function describeConnect(tx) {
 const MCP_TYPES = {
   password: "password", totp: "totp", token: "token", note: "note", api_key: "apikey", ssh_key: "ssh_key",
   wifi: "wifi", recovery_code: "recovery", certificate: "certificate", banking: "banking", document: "document",
-  gov_id: "govid", medical: "medical", travel: "travel", contact: "contact", cloud: "cloud", k8s_secret: "k8s",
+  gov_id: "govid", medical: "medical", travel: "travel", contact: "contact", identity: "identity", cloud: "cloud", k8s_secret: "k8s",
   docker: "docker", ssh_config: "ssh_config", cicd: "cicd", license: "license", contract: "legal",
   audio: "audio", video: "video", photo: "photo"
 };

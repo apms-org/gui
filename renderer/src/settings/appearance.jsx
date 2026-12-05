@@ -7,7 +7,6 @@ import { KEYS, PRESETS, tokensFor, contrast } from "../lib/themes.js";
 import { Card, Head } from "./common.jsx";
 import { iconsEnabled, clearIcons } from "../lib/icons.js";
 
-const cx = U.cx;
 
 function Mini({ c, label }) {
   return (
@@ -20,7 +19,7 @@ function Mini({ c, label }) {
         <span className="mini-line"><b style={{ background: c.t1, opacity: 0.8 }} /><s style={{ background: c.t2 }} /></span>
         <span className="mini-line"><b style={{ background: c.t1, opacity: 0.8 }} /><s style={{ background: c.t2 }} /></span>
         <span className="mini-btn" style={{ background: c.accent }} />
-        <span className="mini-dot" style={{ background: c.accent2 }} />
+        <span className="mini-dot" style={{ background: tokensFor({ c }).vars["--success"] }} />
       </span>
       {label && <span className="mini-label" style={{ color: c.t2 }}>{label}</span>}
     </span>
@@ -38,38 +37,31 @@ export function Appearance({ theme }) {
     <>
       <Head title="Appearance" description="Themes change the whole app, including the lock screen. Every theme is checked for readable contrast before it is applied." />
       <Card title="Mode">
-        <div className="modes">
+        <A.ChoiceGroup className="modes" label="Mode" value={mode} onChange={set}>
           {[["system", "System", null], ["light", "Light", PRESETS[1].c], ["dark", "Dark", PRESETS[0].c]].map(([id, label, c]) => (
-            <button key={id} type="button" className={cx("mode", mode === id && "is-on")} aria-pressed={mode === id ? "true" : "false"} onClick={() => set(id)}>
-              {c ? <Mini c={c} /> : <span className="mini-split"><Mini c={PRESETS[1].c} /><Mini c={PRESETS[0].c} /></span>}
-              <span className="mode-label">{mode === id && <A.Icon name="check" size={13} strokeWidth={2.5} />}{label}</span>
-            </button>
+            <A.ChoiceTile key={id} variant="media" value={id} title={label}
+              media={c ? <Mini c={c} /> : <span className="mini-split"><Mini c={PRESETS[1].c} /><Mini c={PRESETS[0].c} /></span>} />
           ))}
-        </div>
+        </A.ChoiceGroup>
       </Card>
       <Card title="Themes" description="Hand-tuned palettes. Status colors are adjusted per theme so warnings and errors stay legible."
         actions={<A.Button size="sm" icon="palette" onClick={() => ui.open("theme-editor", {})}>New theme</A.Button>}>
-        <div className="themes">
+        <A.ChoiceGroup className="themes" label="Theme" value={cur} onChange={set}>
           {all.map((t) => {
             const isCustom = custom.includes(t);
             return (
-              <div key={t.id} className={cx("theme", cur === t.id && "is-on")}>
-                <button type="button" className="theme-hit" onClick={() => set(t.id)} aria-pressed={cur === t.id ? "true" : "false"} aria-label={"Use " + t.name}><Mini c={t.c} /></button>
-                <div className="theme-foot">
-                  <span className="theme-name">{cur === t.id && <A.Icon name="check" size={12} strokeWidth={2.5} />}{t.name}</span>
-                  {isCustom ? <A.Menu align="end" width={180} trigger={<A.IconButton icon="ellipsis" label={"More for " + t.name} size="xs" tip={false} />} items={[
+              <A.ChoiceTile key={t.id} variant="media" value={t.id} title={t.name} media={<Mini c={t.c} />} description={t.base === "light" ? "Light" : "Dark"}
+                footer={isCustom && <A.Menu align="end" width={180} trigger={<A.IconButton icon="ellipsis" label={"More for " + t.name} size="xs" tip={false} />} items={[
                     { label: "Edit", icon: "pencil", onSelect: () => ui.open("theme-editor", { id: t.id }) },
                     { label: "Duplicate", icon: "copy-plus", onSelect: () => store.savePrefs({ customThemes: custom.concat([Object.assign({}, t, { id: "c" + randHex(4), name: t.name + " copy" })]) }) },
                     { label: "Copy as JSON", icon: "copy", onSelect: () => { A.copyText(JSON.stringify({ name: t.name, base: t.base, colors: t.c }, null, 2)); ui.toast({ title: "Theme copied as JSON", tone: "neutral" }); } },
                     { separator: true },
                     { label: "Delete", icon: "trash-2", danger: true, onSelect: () => store.savePrefs({ customThemes: custom.filter((x) => x.id !== t.id), theme: cur === t.id ? "system" : cur }) }
-                  ]} /> : <span className="theme-desc">{t.base === "light" ? "Light" : "Dark"}</span>}
-                </div>
-              </div>
+                  ]} />} />
             );
           })}
-          <button type="button" className="theme theme-new" onClick={() => ui.open("theme-editor", {})}><A.Icon name="plus" size={18} /><span>Make your own</span></button>
-        </div>
+          <button type="button" className="theme-new" onClick={() => ui.open("theme-editor", {})}><A.Icon name="plus" size={18} /><span>Make your own</span></button>
+        </A.ChoiceGroup>
       </Card>
       <Card title="Layout" flush>
         <A.SettingRow title="Density" description="Compact fits about 30% more rows in the item list."><A.SegmentedControl label="Density" value={prefs.density || "comfortable"} onChange={(v) => store.savePrefs({ density: v })} options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]} /></A.SettingRow>
@@ -125,7 +117,7 @@ function ThemeEditor({ id, onClose }) {
   };
   const hexOk = (v) => /^#[0-9a-fA-F]{6}$/.test(v);
   return (
-    <A.Dialog open onClose={onClose} size="lg" icon="palette" title={existing ? "Edit theme" : "New theme"} description="Nine colors. APM derives hover, pressed, soft and status shades from them."
+    <A.Dialog open onClose={onClose} size="lg" icon="palette" title={existing ? "Edit theme" : "New theme"} description="Eight colors. APM derives hover, pressed, soft and status shades from them."
       footerStart={<A.Button size="sm" variant="ghost" icon="copy" onClick={() => { A.copyText(JSON.stringify({ name, base, colors: c }, null, 2)); ui.toast({ title: "Copied as JSON", tone: "neutral" }); }}>Copy JSON</A.Button>}
       footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" onClick={save}>{existing ? "Save theme" : "Save and apply"}</A.Button></>} bodyClassName="te-body">
       <div className="te">

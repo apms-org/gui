@@ -3,7 +3,6 @@ import U from "../lib/util.js";
 import { useStore, A as act } from "../lib/store.js";
 import { ui, saveFile } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
-import { OtpInput } from "../screens/auth.jsx";
 import { Card, Head } from "./common.jsx";
 import { noticeLine, noticeText, withNotice } from "./security.jsx";
 import { Cli } from "../ui/kit.jsx";
@@ -107,7 +106,7 @@ function EmailDialog({ onClose }) {
       footer={step ? <><A.Button onClick={() => { setStep(0); setTyped(""); setErr(null); }}>Back</A.Button><A.Button variant="primary" loading={busy} disabled={typed.length !== 6} onClick={verify}>Verify</A.Button></> : <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!valid} onClick={send}>Send code</A.Button></>}>
       {step === 0 ? <form onSubmit={(e) => { e.preventDefault(); if (valid) send(); }}><A.Input label="Email" type="email" icon="mail" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus placeholder="you@example.com" /></form> : (
         <div className="stack-16">
-          <OtpInput value={typed} onChange={setTyped} invalid={!!err} autoFocus />
+          <A.OtpInput value={typed} onChange={setTyped} invalid={!!err} autoFocus />
           <A.Button variant="link" onClick={send} disabled={busy}>Send a new code</A.Button>
         </div>
       )}
@@ -182,9 +181,9 @@ function PasskeyDialog({ onClose }) {
   );
   return (
     <A.Dialog open onClose={phase === "touch" ? cancel : onClose} size="sm" icon="fingerprint" tone={phase === "done" ? "success" : undefined} title={phase === "done" ? "Passkey registered" : "Set up a recovery passkey"}
-      description={phase === "done" ? withNotice("During recovery, your browser asks for this passkey as the second factor.", disk.meta.noticeEmail) : U.os("APM opens a local page in your browser. Your browser creates the passkey with Touch ID, iCloud Keychain or a security key.")}
+      description={phase === "done" ? withNotice("During recovery, your browser asks for this passkey as the second factor.", disk.meta.noticeEmail) : phase === "touch" ? "Finish in your browser. This window updates when it is done." : U.os("APM opens a local page in your browser. Your browser creates the passkey with Touch ID, iCloud Keychain or a security key.")}
       footer={phase === "done" ? <A.Button variant="primary" onClick={onClose}>Done</A.Button> : phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" icon="fingerprint" onClick={go}>Continue in browser</A.Button></> : <A.Button onClick={cancel}>Cancel</A.Button>}>
-      {phase === "touch" && <div className="touch-wait"><span className="touch-ring"><A.Icon name="fingerprint" size={30} /></span><span>Finish in your browser. This window updates when it is done.</span></div>}
+      {phase === "touch" && <A.Spinner label="Waiting for your browser" />}
       <ErrorLine>{err}</ErrorLine>
     </A.Dialog>
   );
@@ -215,8 +214,8 @@ function QuorumDialog({ onClose }) {
       footer={list ? <A.Button variant="primary" onClick={onClose}>Done</A.Button> : <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={needKey && !key.trim()} onClick={make}>Create {shares} shares</A.Button></>}>
       {!list ? (
         <div className="stack-16">
-          <div className="knob"><label className="knob-label" htmlFor="q-n"><b>Trustees</b><span>People who each hold a share</span></label><A.Slider id="q-n" label="Trustees" min={2} max={8} value={shares} onChange={(v) => { setShares(v); if (threshold > v) setThreshold(v); }} /><span className="knob-value mono">{shares}</span></div>
-          <div className="knob"><label className="knob-label" htmlFor="q-t"><b>Needed to recover</b><span>Minimum shares</span></label><A.Slider id="q-t" label="Threshold" min={2} max={shares} value={t} onChange={setThreshold} /><span className="knob-value mono">{t}</span></div>
+          <A.Slider id="q-n" title="Trustees" description="People who each hold a share" label="Trustees" min={2} max={8} value={shares} onChange={(v) => { setShares(v); if (threshold > v) setThreshold(v); }} readout />
+          <A.Slider id="q-t" title="Needed to recover" description="Minimum shares" label="Threshold" min={2} max={shares} value={t} onChange={setThreshold} readout />
           <div className="quorum-viz" aria-hidden="true">{Array.from({ length: shares }).map((_, i) => <span key={i} className={cx(i < t && "is-need")}><A.Icon name="user-round" size={14} /></span>)}<span className="quorum-cap">{t} of {shares}</span></div>
           {needKey && <A.Input label="Recovery key" icon="key-round" value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX-XXXX" className="mono-input" autoFocus hint="The shares encode your recovery key, so APM needs it once." />}
           <ErrorLine>{err}</ErrorLine>

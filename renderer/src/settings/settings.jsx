@@ -20,7 +20,7 @@ const DESKTOP_ONLY = ["passkeys", "ai", "developer"];
 const BASE_SECTIONS = [
   { group: "Vault", items: [
     { id: "general", label: "General", icon: "settings", keys: "name path version update behavior copy confirm density" },
-    { id: "security", label: "Security", icon: "shield", keys: "master password touch id clipboard profile argon2 cipher encryption policy wrong attempts lockout require recovery" },
+    { id: "security", label: "Security", icon: "shield", keys: "master password touch id clipboard profile argon2 cipher encryption wrong attempts lockout require recovery" },
     { id: "recovery", label: "Recovery", icon: "life-buoy", keys: "email recovery key codes passkey quorum trustee shares forgot" },
     { id: "sessions", label: "Sessions", icon: "clock", keys: "auto lock autolock auto-lock inactivity idle sleep never timeout maximum unlock read-only ephemeral agent ci session revoke terminal" }
   ] },
@@ -74,23 +74,18 @@ export function Settings({ theme, onTheme }) {
   const label = (ALL.find((x) => x.id === cur) || {}).label;
   return (
     <div className={cx("settings", phone && (picked ? "is-section" : "is-list"))}>
-      <nav className="settings-nav" aria-label="Settings">
-        <div className="settings-nav-top drag"><span className="nodrag settings-nav-title">Settings</span></div>
-        <div className="settings-nav-search"><A.SearchField size="sm" placeholder="Find a setting" value={q} onChange={setQ} shortcut={null} /></div>
-        <div className="settings-nav-scroll">
-          {SECTIONS.map((g, gi) => {
-            const items = g.items.filter(match);
-            if (!items.length) return null;
-            return (
-              <div key={gi} className="settings-nav-group">
-                {g.group && <div className="settings-nav-label">{g.group}</div>}
-                {items.map((x) => <A.NavItem key={x.id} icon={x.icon} label={x.label} active={cur === x.id} badge={badge[x.id] ? { tone: "accent", text: badge[x.id] } : null} onClick={() => { ui.go({ view: "settings", section: x.id }); }} />)}
-              </div>
-            );
-          })}
-          {!ALL.some(match) && <div className="settings-nav-empty">No settings match “{q}”</div>}
-        </div>
-      </nav>
+      <A.SideNav className="settings-nav" title="Settings" search={<A.SearchField size="sm" placeholder="Find a setting" value={q} onChange={setQ} shortcut={null} />}
+        empty={!ALL.some(match) && <>No settings match “{q}”</>}>
+        {SECTIONS.map((g, gi) => {
+          const items = g.items.filter(match);
+          if (!items.length) return null;
+          return (
+            <A.SideNavGroup key={gi} label={g.group}>
+              {items.map((x) => <A.NavItem key={x.id} icon={x.icon} label={x.label} active={cur === x.id && !(phone && !picked)} badge={badge[x.id] ? { tone: "accent", text: badge[x.id] } : null} onClick={() => { ui.go({ view: "settings", section: x.id }); }} />)}
+            </A.SideNavGroup>
+          );
+        })}
+      </A.SideNav>
       <div className="settings-body" ref={scroller}>
         <div className="page-bar drag">{phone && <div className="phone-bar"><A.IconButton icon="arrow-left" label="Back" onClick={() => ui.go({ section: null })} /><b>{label}</b></div>}</div>
         <div className="settings-inner" key={cur}>{body}</div>

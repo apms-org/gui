@@ -72,7 +72,8 @@
       ios: native.ios ? Object.freeze({
         autofill: function () { return unwrap(native.ios.autofill()); },
         enableAutofill: function () { return unwrap(native.ios.enableAutofill()); },
-        ready: function () { native.ios.ready(); }
+        ready: function () { native.ios.ready(); },
+        controls: native.ios.controls ? function (op, data) { native.ios.controls(op, data || {}); } : undefined
       }) : undefined
     });
     return;

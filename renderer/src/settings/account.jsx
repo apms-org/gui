@@ -5,13 +5,11 @@ import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { Card, Head, useNow } from "./common.jsx";
 import { PendingFlow } from "../screens/sync.jsx";
-import { OtpInput } from "../screens/auth.jsx";
 import { avatarFromFile } from "../lib/image.js";
 
 // Settings, Account and sync. Signed out it explains APM Sync once and offers
 // Sign in and Create account; nothing else in the app mentions it.
 
-const host = (url) => { try { return new URL(url).host; } catch (e) { return String(url || ""); } };
 const since = (ts, now) => { const a = U.ago(ts, now); return a === "now" ? "just now" : /^\d/.test(a) ? a + " ago" : a; };
 const HEAD = "Optional. Keep this vault in sync across your devices. Without an account, it stays on this device only.";
 
@@ -93,7 +91,7 @@ export function VerifyEmailForm({ email, justSent, onDone }) {
   return (
     <div className="sync-flow">
       <p className="sync-flow-sub">Enter the 6-digit code sent to <b className="sync-strong">{email}</b>. Sync starts once it's verified.</p>
-      <OtpInput value={code} onChange={(v) => { setCode(v); if (v.length === 6) verify(v); }} invalid={!!err} autoFocus />
+      <A.OtpInput value={code} onChange={(v) => { setCode(v); if (v.length === 6) verify(v); }} invalid={!!err} autoFocus />
       {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
       <div className="sync-flow-foot">
         <A.Button onClick={resend} loading={busy === "send"} disabled={!!busy || left > 0}>{left > 0 ? "Resend in " + left + "s" : "Resend code"}</A.Button>
@@ -140,7 +138,7 @@ function SignedIn({ acc, st }) {
       <Head title="Account and sync" description={HEAD} />
       <Card title="Account" flush>
         <A.SettingRow className="account-row" leading={<A.Avatar name={st.profile.name || st.email} src={st.profile.image} size={40} />} title={st.profile.name || st.email}
-          description={st.profile.name ? st.email + (st.server ? " · " + host(st.server) : "") : st.server ? "Signed in to " + host(st.server) : "Signed in"}>
+          description={st.profile.name ? st.email : "Signed in"}>
           <A.Button size="sm" icon="pencil" onClick={() => ui.open("account-profile")}>Edit profile</A.Button>
           <A.Button size="sm" icon="log-out" onClick={() => act.signOut()}>Sign out</A.Button>
         </A.SettingRow>

@@ -27,7 +27,6 @@ async function boot() {
   const backend = new Backend({ command: process.execPath, args: [FAKE, "desktop", "--vault", "/tmp/x.dat"], env: Object.assign({}, process.env, { APM_DESKTOP: "1" }), restartDelay: 50 });
   const subs = new Map();
   backend.on("event", (event, data) => (subs.get(event) || []).forEach((cb) => cb(data)));
-  const played = [];
   globalThis.window = {
     apm: {
       mode: "test",
@@ -38,16 +37,15 @@ async function boot() {
   };
   globalThis.location = { hash: "" };
   globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-  globalThis.Audio = class { constructor(src) { this.src = src; } play() { played.push(this.src); return Promise.resolve(); } };
   backend.start();
   const { store, A } = await import(pathToFileURL(path.join(SRC, "lib", "store.js")).href);
   const { ui } = await import(pathToFileURL(path.join(SRC, "lib", "ui.js")).href);
   await A.boot();
-  return { backend, S: store.get(), A, ui, played };
+  return { backend, S: store.get(), A, ui };
 }
 
 test("store handles bridge pairing, activity and browser lock state", async (t) => {
-  const { backend, S, A, ui, played } = await boot();
+  const { backend, S, A, ui } = await boot();
   try {
     assert.equal(S.phase, "ready");
     assert.equal(S.session.unlocked, false);
@@ -115,7 +113,6 @@ test("store handles bridge pairing, activity and browser lock state", async (t) 
       await until(() => S.session.unlocked, "unlock");
       assert.equal(S.disk.meta.name, "Fake vault");
       assert.ok(S.session.unlockedAt > 0);
-      assert.ok(played.includes("sounds/unlock.mp3"));
       assert.equal(ui.get().toast.title, "Unlocked from the browser");
       assert.equal(ui.get().toast.icon, "lock-open");
       assert.equal(ui.get().toast.tone, "neutral");
@@ -170,7 +167,6 @@ test("store handles bridge pairing, activity and browser lock state", async (t) 
       await until(() => !S.session.unlocked, "lock");
       assert.equal(S.disk, null);
       assert.equal(S.session.lockReason, "Locked from the browser");
-      assert.ok(played.includes("sounds/lock.mp3"));
       const auth = fs.readFileSync(path.join(SRC, "screens", "auth.jsx"), "utf8");
       assert.match(auth, /session\.lockReason === "Locked from the browser" \? "Locked from the browser"/);
     });

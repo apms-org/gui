@@ -7,6 +7,12 @@ import { Welcome, Setup, Lock, Recovery, OpenVault } from "./screens/auth.jsx";
 import { Shell, ToastHost } from "./screens/shell.jsx";
 import { PairHost } from "./screens/pair.jsx";
 import { SignInNew, ApprovalHost, KeysHost } from "./screens/sync.jsx";
+import { nativeIos, nativeSegments, sendPrefs } from "./lib/native-ios.js";
+import { menuKeys } from "./lib/keys.js";
+
+if (nativeIos) A.setNativeSegments(nativeSegments);
+// macOS draws the traffic lights inside the window (titleBarStyle hiddenInset); shell.css keeps clear of them.
+if (window.apm && window.apm.platform === "darwin") document.documentElement.setAttribute("data-titlebar", "inset");
 
 const resolveTheme = (prefs) => {
   const id = prefs.theme || "system";
@@ -22,19 +28,16 @@ function useSystemDark() {
 }
 
 function Boot() {
-  return <div className="boot drag" aria-busy="true"><A.Mark tile size={48} className="boot-mark" /></div>;
+  return <A.AuthFrame bare><div aria-busy="true"><A.AuthHead mark markSize={48} pulse /></div></A.AuthFrame>;
 }
 
 function Fatal({ message }) {
   return (
-    <div className="boot drag">
-      <div className="boot-fatal nodrag">
-        <A.Mark tile size={48} />
-        <h1 className="title-2">APM could not start</h1>
-        <p className="muted">{message}</p>
+    <A.AuthFrame bare wide>
+      <A.AuthHead icon="triangle-alert" title="APM could not start" description={message}>
         {window.apm && <A.Button variant="primary" icon="rotate-ccw" onClick={() => window.apm.app.relaunch()}>Restart APM</A.Button>}
-      </div>
-    </div>
+      </A.AuthHead>
+    </A.AuthFrame>
   );
 }
 
@@ -48,6 +51,7 @@ function App() {
   const key = (theme.id || "") + JSON.stringify(theme.c || {}) + sysDark;
   React.useLayoutEffect(() => { setBase(applyTheme(theme, sysDark)); }, [key]);
   React.useEffect(() => { document.documentElement.setAttribute("data-density", prefs.density || "comfortable"); }, [prefs.density]);
+  React.useEffect(() => { if (nativeIos) sendPrefs(prefs); }, [prefs]);
   React.useEffect(() => { act.boot(); const phone = window.apm && (window.apm.android || window.apm.ios); if (phone) phone.ready(); }, []);
   const first = React.useRef(true);
   React.useEffect(() => {
@@ -68,13 +72,14 @@ function App() {
     let last = "";
     const push = () => {
       const u = ui.get();
-      const next = { locked: !S.session.unlocked, hasSelection: !!(S.session.unlocked && u.route.view === "vault" && u.selected) };
+      // keys: the app menu shows (and on macOS answers to) custom shortcuts.
+      const next = { locked: !S.session.unlocked, hasSelection: !!(S.session.unlocked && u.route.view === "vault" && u.selected), keys: menuKeys(store.get().prefs.keys) };
       const key = JSON.stringify(next);
       if (key !== last) { last = key; window.apm.menu.setState(next); }
     };
     push();
     return ui.subscribe(push);
-  }, [S.session.unlocked]);
+  }, [S.session.unlocked, prefs.keys]);
   const onTheme = () => store.savePrefs({ theme: base === "dark" ? "light" : "dark" });
 
   if (S.phase === "boot") return <Boot />;

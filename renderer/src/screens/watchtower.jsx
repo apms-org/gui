@@ -61,7 +61,7 @@ export function Watchtower() {
           <A.Button size="sm" variant="ghost" icon="eraser" onClick={() => ui.open("cleanup")}>Clean up</A.Button>
         </>} />
         {!r ? (w.error ? <A.Callout tone="warning" title={w.unsupported ? "Watchtower needs a newer pm" : "Watchtower could not check the vault"} action={<A.Button size="sm" onClick={rescan}>Try again</A.Button>}>{w.error}</A.Callout>
-          : <div className="wt-loading" role="status"><A.Spinner size={16} /><span>Checking your vault…</span></div>) : <>
+          : <A.Spinner size={16} label="Checking your vault…" block />) : <>
           {w.error && <A.Hint tone="danger" icon="triangle-alert">{w.error}</A.Hint>}
           <Summary r={r} rows={openRows} />
           <A.Tabs label="Watchtower" value={tab} onChange={setTab} items={[
@@ -281,7 +281,7 @@ function Activity({ w, disk }) {
   const ack = async (id) => { setBusy(id); await wt.ack(id); setBusy(null); };
   const all = async () => { setBusy("all"); const r = await wt.ackAll(); setBusy(null); if (r.ok) ui.toast({ title: "Acknowledged all activity", tone: "neutral", icon: "check-check" }); };
   if (w.activityUnsupported) return <A.Callout tone="warning" title="Activity needs a newer pm">{OLD_PM}</A.Callout>;
-  if (!w.activity) return <div className="wt-loading" role="status"><A.Spinner size={16} /><span>Loading activity…</span></div>;
+  if (!w.activity) return <A.Spinner size={16} label="Loading activity…" block />;
   const list = w.activity;
   return (
     <div className="stack-12 wt-tab">
@@ -309,17 +309,16 @@ function TrustTable({ r, disk }) {
   const rows = r.trust.map((t) => Object.assign({ item: disk.items.find((i) => i.id === t.itemId) }, t)).filter((x) => x.item).sort((x, y) => x.score - y.score);
   if (!rows.length) return <A.EmptyState icon="gauge" title="No trust scores yet">Trust scores appear once the vault has items.</A.EmptyState>;
   return (
-    <div className="trust-table wt-tab" role="table" aria-label="Trust scores">
-      <div className="trust-row is-head" role="row"><span role="columnheader">Item</span><span role="columnheader">Score</span><span role="columnheader">Risk</span><span role="columnheader">Why</span></div>
+    <A.Table className="trust-table wt-tab" label="Trust scores" head={["Item", "Score", "Risk", "Why"]}>
       {rows.map((x) => (
-        <button type="button" key={x.itemId} className="trust-row" role="row" onClick={() => openItem(x.itemId)}>
+        <A.TableRow key={x.itemId} role="row" onClick={() => openItem(x.itemId)}>
           <span className="trust-item" role="cell"><A.ItemIcon name={titleOf(x.item)} size="sm" icon={x.item.type === "password" ? undefined : getType(x.item.type).icon} src={iconFor(x.item)} /><b>{titleOf(x.item)}</b></span>
           <span className="trust-score" role="cell"><span className="mono">{x.score}</span><A.Progress value={x.score} tone={LEVEL_TONE[x.level]} /></span>
           <span role="cell"><A.Badge size="sm" tone={LEVEL_TONE[x.level]}>{LEVEL_LABEL[x.level]}</A.Badge></span>
           <span className="trust-why" role="cell">{x.reasons.length ? x.reasons.map((y) => y.text).join(" · ") : "No risk factors"}</span>
-        </button>
+        </A.TableRow>
       ))}
-    </div>
+    </A.Table>
   );
 }
 

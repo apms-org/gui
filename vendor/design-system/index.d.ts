@@ -1,6 +1,6 @@
 import type * as React from 'react';
 
-export type IconName = 'brand-android' | 'brand-apple' | 'brand-linux' | 'brand-windows' | 'activity' | 'archive' | 'arrow-left' | 'arrow-right' | 'arrow-up-down' | 'arrow-up-right' | 'at-sign' | 'award' | 'badge-check' | 'bell' | 'book-open' | 'bot' | 'building-2' | 'calendar' | 'check' | 'check-check' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevrons-up-down' | 'circle-alert' | 'circle-check' | 'circle-dot' | 'circle-help' | 'circle-pause' | 'circle-x' | 'clock' | 'cloud' | 'cloud-check' | 'cloud-off' | 'cloud-upload' | 'command' | 'contact' | 'container' | 'copy' | 'copy-plus' | 'cpu' | 'credit-card' | 'dices' | 'download' | 'ellipsis' | 'ellipsis-vertical' | 'eraser' | 'external-link' | 'eye' | 'eye-off' | 'file' | 'file-archive' | 'file-down' | 'file-key' | 'file-lock-2' | 'file-text' | 'file-up' | 'files' | 'filter' | 'fingerprint' | 'folder' | 'folder-open' | 'folder-plus' | 'gauge' | 'git-branch' | 'git-commit-horizontal' | 'globe' | 'globe-lock' | 'hard-drive' | 'hash' | 'heart-pulse' | 'history' | 'house' | 'id-card' | 'image' | 'info' | 'key' | 'key-round' | 'key-square' | 'keyboard' | 'landmark' | 'laptop' | 'layers' | 'layout-grid' | 'life-buoy' | 'link-2' | 'list' | 'list-filter' | 'lock' | 'lock-keyhole' | 'lock-open' | 'log-in' | 'log-out' | 'mail' | 'map-pin' | 'maximize-2' | 'mcp' | 'minus' | 'monitor' | 'moon' | 'mouse-pointer-click' | 'music' | 'network' | 'package' | 'palette' | 'panel-left' | 'pencil' | 'phone' | 'pill' | 'plane' | 'plug' | 'plus' | 'power' | 'puzzle' | 'qr-code' | 'radar' | 'refresh-ccw' | 'refresh-cw' | 'rotate-ccw' | 'rotate-cw' | 'save' | 'scale' | 'scroll-text' | 'search' | 'send' | 'server' | 'settings' | 'shield' | 'shield-alert' | 'shield-check' | 'shield-off' | 'ship-wheel' | 'sliders-horizontal' | 'smartphone' | 'sparkles' | 'square-pen' | 'star' | 'sticky-note' | 'store' | 'sun' | 'tag' | 'terminal' | 'terminal-square' | 'ticket' | 'timer' | 'trash' | 'trash-2' | 'triangle-alert' | 'undo-2' | 'unlink' | 'upload' | 'user' | 'user-round' | 'users' | 'video' | 'webhook' | 'wifi' | 'workflow' | 'x' | 'zap';
+export type IconName = 'brand-android' | 'brand-apple' | 'brand-linux' | 'brand-windows' | 'activity' | 'archive' | 'arrow-down-a-z' | 'arrow-left' | 'arrow-right' | 'arrow-up-down' | 'arrow-up-right' | 'at-sign' | 'award' | 'badge-check' | 'bell' | 'book-open' | 'bot' | 'building-2' | 'calendar' | 'check' | 'check-check' | 'chevron-down' | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevrons-up-down' | 'circle-alert' | 'circle-check' | 'circle-dot' | 'circle-help' | 'circle-pause' | 'circle-x' | 'clock' | 'cloud' | 'cloud-check' | 'cloud-off' | 'cloud-upload' | 'command' | 'contact' | 'container' | 'copy' | 'copy-plus' | 'cpu' | 'credit-card' | 'dices' | 'download' | 'ellipsis' | 'ellipsis-vertical' | 'eraser' | 'external-link' | 'eye' | 'eye-off' | 'file' | 'file-archive' | 'file-down' | 'file-key' | 'file-lock-2' | 'file-text' | 'file-up' | 'files' | 'filter' | 'fingerprint' | 'folder' | 'folder-open' | 'folder-plus' | 'gauge' | 'git-branch' | 'git-commit-horizontal' | 'globe' | 'globe-lock' | 'hard-drive' | 'hash' | 'heart-pulse' | 'history' | 'house' | 'id-card' | 'image' | 'info' | 'key' | 'key-round' | 'key-square' | 'keyboard' | 'landmark' | 'laptop' | 'layers' | 'layout-grid' | 'life-buoy' | 'link-2' | 'list' | 'list-filter' | 'lock' | 'lock-keyhole' | 'lock-open' | 'log-in' | 'log-out' | 'mail' | 'map-pin' | 'maximize-2' | 'mcp' | 'minus' | 'monitor' | 'moon' | 'mouse-pointer-click' | 'music' | 'network' | 'package' | 'palette' | 'panel-left' | 'pencil' | 'phone' | 'pill' | 'plane' | 'plug' | 'plus' | 'power' | 'puzzle' | 'qr-code' | 'radar' | 'refresh-ccw' | 'refresh-cw' | 'rotate-ccw' | 'rotate-cw' | 'save' | 'scale' | 'scroll-text' | 'search' | 'send' | 'server' | 'settings' | 'shield' | 'shield-alert' | 'shield-check' | 'shield-off' | 'ship-wheel' | 'sliders-horizontal' | 'smartphone' | 'sparkles' | 'square-pen' | 'star' | 'sticky-note' | 'store' | 'sun' | 'tag' | 'terminal' | 'terminal-square' | 'ticket' | 'timer' | 'trash' | 'trash-2' | 'triangle-alert' | 'undo-2' | 'unlink' | 'upload' | 'user' | 'user-round' | 'users' | 'video' | 'webhook' | 'wifi' | 'workflow' | 'x' | 'zap';
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
 export interface IconProps { name: IconName; size?: number; strokeWidth?: number; filled?: boolean; label?: string; className?: string; style?: React.CSSProperties }
@@ -9,7 +9,7 @@ export declare function Icon(props: IconProps): React.ReactElement | null;
 export interface MarkProps { size?: number; tile?: boolean; label?: string; className?: string; style?: React.CSSProperties }
 export declare function Mark(props: MarkProps): React.ReactElement;
 
-export interface SpinnerProps { size?: number }
+export interface SpinnerProps { size?: number; label?: React.ReactNode; block?: boolean; stacked?: boolean; className?: string }
 export declare function Spinner(props: SpinnerProps): React.ReactElement;
 
 export interface KbdProps { keys?: string[]; children?: string; className?: string }
@@ -38,6 +38,11 @@ export declare function Switch(props: SwitchProps): React.ReactElement;
 export interface SegmentOption { value: string; label: React.ReactNode; icon?: IconName; media?: React.ReactNode; disabled?: boolean; title?: string }
 export interface SegmentedControlProps { options: Array<string | SegmentOption>; more?: Array<string | SegmentOption>; moreLabel?: string; moreWidth?: number; value?: string; defaultValue?: string; onChange?: (value: string) => void; label?: string; className?: string }
 export declare function SegmentedControl(props: SegmentedControlProps): React.ReactElement;
+/** What a native host is told about one segmented control. `index` is -1 when nothing in `options` is picked; `morePicked` is the picked `more` entry or -1; `moreShare` is the More segment's share of the width. */
+export interface NativeSegmentSpec { options: Array<{ label: string; disabled: boolean }>; more: Array<{ label: string }>; moreLabel: string; index: number; morePicked: number; moreShare: number }
+export interface NativeSegmentsAdapter { mount(el: HTMLElement, spec: NativeSegmentSpec, onPick: (index: number, fromMore: boolean) => void): { update(spec: NativeSegmentSpec): void; unmount(): void } }
+/** Lets a host draw every SegmentedControl natively (the iPhone app, for Liquid Glass). Call before the first render; null turns it off. */
+export declare function setNativeSegments(adapter: NativeSegmentsAdapter | null): void;
 
 export interface BadgeProps { tone?: Tone; icon?: IconName; dot?: boolean; size?: 'sm' | 'md'; outline?: boolean; children?: React.ReactNode; className?: string }
 export declare function Badge(props: BadgeProps): React.ReactElement;
@@ -48,17 +53,21 @@ export declare function ItemIcon(props: ItemIconProps): React.ReactElement;
 export interface NavItemProps { icon?: IconName; label: React.ReactNode; count?: React.ReactNode; badge?: { tone?: Tone; text: string } | null; /** A small status dot before the count or badge, for something to look at that isn't counted, e.g. unreviewed activity. */ dot?: boolean | Tone | { tone?: Tone; label?: string } | null; kbd?: string | string[]; active?: boolean; href?: string; onClick?: () => void; className?: string }
 export declare function NavItem(props: NavItemProps): React.ReactElement;
 
-export interface ItemRowProps { title: string; subtitle?: string; letter?: string; icon?: IconName; src?: string; time?: string; favorite?: boolean; alert?: 'warning' | 'danger'; mono?: boolean; active?: boolean; solid?: boolean; onClick?: () => void; href?: string; className?: string }
+export interface ItemRowProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title' | 'onClick'> { title: string; subtitle?: string; letter?: string; icon?: IconName; src?: string; time?: string; favorite?: boolean; alert?: 'warning' | 'danger'; mono?: boolean; active?: boolean; selected?: boolean; solid?: boolean; onClick?: (event: React.MouseEvent) => void; href?: string; className?: string }
 export declare function ItemRow(props: ItemRowProps): React.ReactElement;
 
 export interface FieldGroupProps { children?: React.ReactNode; className?: string; style?: React.CSSProperties }
 export declare function FieldGroup(props: FieldGroupProps): React.ReactElement;
 
-export interface SecretFieldProps { label: string; icon?: IconName; value?: React.ReactNode; totp?: string; copyValue?: string; secret?: boolean; mono?: boolean; href?: string; reveal?: boolean; pinned?: boolean; copyable?: boolean; onCopy?: (label: string, value: string) => void; children?: React.ReactNode; extra?: React.ReactNode }
+export interface SecretFieldProps { label: string; icon?: IconName; value?: React.ReactNode; totp?: string; copyValue?: string; secret?: boolean; mono?: boolean; multiline?: boolean; href?: string; reveal?: boolean; pinned?: boolean; copyable?: boolean; onCopy?: (label: string, value: string) => void; onReveal?: () => Promise<string | null> | string | null; copy?: () => Promise<boolean | void> | boolean | void; length?: number; children?: React.ReactNode; extra?: React.ReactNode }
 export declare function SecretField(props: SecretFieldProps): React.ReactElement;
 
-export interface TotpCodeProps { secret?: string; code?: string; period?: number; digits?: number; size?: 'md' | 'lg'; onCode?: (code: string) => void; className?: string }
+export interface TotpCodeServed { code: string; next: string; step: number; period?: number; now?: number }
+export interface TotpCodeProps { secret?: string; code?: string; load?: () => Promise<TotpCodeServed | null> | TotpCodeServed | null; period?: number; digits?: number; size?: 'md' | 'lg'; onCode?: (code: string) => void; className?: string }
 export declare function TotpCode(props: TotpCodeProps): React.ReactElement;
+
+export interface ColorizedProps { value: string; className?: string }
+export declare function Colorized(props: ColorizedProps): React.ReactElement;
 
 export interface StrengthMeterProps { score: 0 | 1 | 2 | 3 | 4; bits?: number; label?: string; detail?: string; className?: string }
 export declare function StrengthMeter(props: StrengthMeterProps): React.ReactElement;
@@ -92,7 +101,7 @@ export interface TabItem { value: string; label: React.ReactNode; icon?: IconNam
 export interface TabsProps { items: Array<string | TabItem>; value?: string; defaultValue?: string; onChange?: (value: string) => void; label?: string; className?: string }
 export declare function Tabs(props: TabsProps): React.ReactElement;
 
-export interface SliderProps { value?: number; defaultValue?: number; min?: number; max?: number; step?: number; onChange?: (value: number) => void; label?: string; id?: string; className?: string }
+export interface SliderProps { value?: number; defaultValue?: number; min?: number; max?: number; step?: number; onChange?: (value: number) => void; label?: string; title?: React.ReactNode; description?: React.ReactNode; readout?: boolean | ((value: number) => React.ReactNode); id?: string; className?: string }
 export declare function Slider(props: SliderProps): React.ReactElement;
 
 export interface ProgressProps { value?: number; max?: number; tone?: 'success' | 'warning' | 'danger'; indeterminate?: boolean; label?: string; className?: string }
@@ -133,13 +142,13 @@ export declare function CompareTable(props: CompareTableProps): React.ReactEleme
 
 export interface ChoiceGroupProps { value?: string; onChange?: (value: string) => void; label?: string; columns?: number; compact?: boolean; children?: React.ReactNode; className?: string }
 export declare function ChoiceGroup(props: ChoiceGroupProps): React.ReactElement;
-export interface ChoiceTileProps { value?: string; icon?: IconName; tile?: ItemIconProps; leading?: React.ReactNode; title: React.ReactNode; badge?: React.ReactNode; description?: React.ReactNode; meta?: React.ReactNode; trailing?: React.ReactNode; children?: React.ReactNode; selected?: boolean; disabled?: boolean; arrow?: boolean; variant?: 'tile' | 'list'; compact?: boolean; onSelect?: (value?: string) => void; onClick?: (value?: string) => void; className?: string }
+export interface ChoiceTileProps { value?: string; icon?: IconName; tile?: ItemIconProps; leading?: React.ReactNode; media?: React.ReactNode; title: React.ReactNode; badge?: React.ReactNode; description?: React.ReactNode; meta?: React.ReactNode; trailing?: React.ReactNode; footer?: React.ReactNode; children?: React.ReactNode; selected?: boolean; disabled?: boolean; arrow?: boolean; variant?: 'tile' | 'list' | 'card' | 'media'; compact?: boolean; onSelect?: (value?: string) => void; onClick?: (value?: string) => void; className?: string }
 export declare function ChoiceTile(props: ChoiceTileProps): React.ReactElement;
 
 export interface ReviewRowProps { title: string; subtitle?: React.ReactNode; name?: string; letter?: string; icon?: IconName; src?: string; solid?: boolean; checked?: boolean; onCheck?: (checked: boolean) => void; disabled?: boolean; badges?: React.ReactNode; trailing?: React.ReactNode; tone?: 'warning' | 'danger'; expanded?: boolean; onToggle?: () => void; children?: React.ReactNode; className?: string }
 export declare function ReviewRow(props: ReviewRowProps): React.ReactElement;
 
-export interface HintProps { tone?: 'warning' | 'danger' | null; icon?: IconName; children?: React.ReactNode; className?: string }
+export interface HintProps { tone?: 'warning' | 'danger' | null; icon?: IconName | React.ReactElement; children?: React.ReactNode; className?: string }
 export declare function Hint(props: HintProps): React.ReactElement;
 
 export interface PageHeaderProps { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; badge?: React.ReactNode; size?: 'md' | 'lg'; children?: React.ReactNode; className?: string }
@@ -224,8 +233,121 @@ export declare function platformInfo(platform?: string): { icon: IconName; label
 export declare function totp(secret: string, period?: number, digits?: number, at?: number): Promise<string>;
 export declare function copyText(text: string): Promise<void>;
 
+export interface OverlineAction { label: React.ReactNode; icon?: IconName; onClick?: () => void; disabled?: boolean }
+export interface OverlineProps { children?: React.ReactNode; count?: React.ReactNode; action?: React.ReactNode | OverlineAction; as?: 'div' | 'h2' | 'h3' | 'span'; id?: string; className?: string }
+export declare function Overline(props: OverlineProps): React.ReactElement;
+export interface ToastData { key: string | number; title: string; description?: string | null; tone?: 'success' | 'neutral' | 'warning' | 'danger'; icon?: IconName; countdown?: number; duration?: number; action?: React.ReactNode }
+export interface ToastHostProps { toast?: ToastData | null; onClear?: (key: string | number) => void; placement?: 'bottom' | 'bottom-end' | 'contained'; className?: string }
+export declare function ToastHost(props: ToastHostProps): React.ReactElement;
+export interface OtpInputProps { length?: number; value?: string; onChange?: (value: string) => void; invalid?: boolean; autoFocus?: boolean; disabled?: boolean; label?: string; className?: string }
+export declare function OtpInput(props: OtpInputProps): React.ReactElement;
+
+export interface AuthFrameProps { children?: React.ReactNode; footer?: React.ReactNode; wide?: boolean; grid?: boolean; bare?: boolean; className?: string }
+export declare function AuthFrame(props: AuthFrameProps): React.ReactElement;
+export interface AuthHeadProps { mark?: boolean; markSize?: number; halo?: boolean; open?: boolean; pulse?: boolean; icon?: IconName; title?: React.ReactNode; description?: React.ReactNode; children?: React.ReactNode; className?: string }
+export declare function AuthHead(props: AuthHeadProps): React.ReactElement;
+export interface AuthCardProps { children?: React.ReactNode; footer?: React.ReactNode; footerStart?: React.ReactNode; as?: 'div' | 'form' | 'section'; onSubmit?: (e: React.FormEvent) => void; className?: string }
+export declare function AuthCard(props: AuthCardProps): React.ReactElement;
+export interface AuthLinkProps extends React.ButtonHTMLAttributes<HTMLButtonElement> { icon?: IconName; iconRight?: IconName; dot?: boolean; size?: 'sm' | 'md'; href?: string; children?: React.ReactNode; className?: string }
+export declare const AuthLink: React.ForwardRefExoticComponent<AuthLinkProps & React.RefAttributes<HTMLButtonElement>>;
+export interface DividerProps { children?: React.ReactNode; className?: string }
+export declare function Divider(props: DividerProps): React.ReactElement;
+export interface KeyDerivationProps { title: React.ReactNode; detail?: React.ReactNode; value?: number; duration?: number; framed?: boolean; className?: string }
+export declare function KeyDerivation(props: KeyDerivationProps): React.ReactElement;
+export interface TouchIdButtonProps extends Omit<ButtonProps, 'variant' | 'size' | 'block' | 'icon'> { scanning?: boolean; glyph?: boolean }
+export declare const TouchIdButton: React.ForwardRefExoticComponent<TouchIdButtonProps & React.RefAttributes<HTMLButtonElement>>;
+
+export interface WizardStep { value: string; label: React.ReactNode; optional?: boolean | string; disabled?: boolean }
+export interface WizardProps { steps: Array<string | WizardStep>; value?: string; onStep?: (value: string) => void; complete?: boolean; brand?: React.ReactNode; note?: React.ReactNode; noteIcon?: IconName | null; title?: React.ReactNode; description?: React.ReactNode; count?: React.ReactNode | false; footer?: React.ReactNode; footerStart?: React.ReactNode; bodyKey?: string | number; label?: string; children?: React.ReactNode; className?: string }
+export declare function Wizard(props: WizardProps): React.ReactElement;
+
+export interface GeneratorOptions { mode: 'random' | 'passphrase' | 'pin'; length?: number; upper?: boolean; lower?: boolean; digits?: boolean; symbols?: boolean; avoidAmbiguous?: boolean; words?: number; separator?: string; capitalize?: boolean; number?: boolean; pinLength?: number }
+export interface GeneratorProps { value: string; options: GeneratorOptions; onChange?: (patch: Partial<GeneratorOptions>) => void; onRegenerate?: () => void; onCopy?: (value: string) => void; strength?: { score: number; bits?: number; detail?: React.ReactNode }; onUse?: (value: string) => void; useLabel?: React.ReactNode; useIcon?: IconName; useDisabled?: boolean; regenerateKbd?: string | string[]; compact?: boolean; basic?: boolean; className?: string }
+export declare function Generator(props: GeneratorProps): React.ReactElement;
+
+export interface PaneBarProps { children?: React.ReactNode; className?: string }
+export declare function PaneBar(props: PaneBarProps): React.ReactElement;
+export interface BreadcrumbItem { label: React.ReactNode; icon?: IconName; onClick?: () => void; accent?: boolean }
+export interface BreadcrumbsProps { items?: BreadcrumbItem[]; current: React.ReactNode; label?: string; className?: string }
+export declare function Breadcrumbs(props: BreadcrumbsProps): React.ReactElement;
+export interface ItemHeroProps { icon?: React.ReactNode; title: React.ReactNode; badges?: React.ReactNode; children?: React.ReactNode; className?: string }
+export declare function ItemHero(props: ItemHeroProps): React.ReactElement;
+export interface IdentifierProps { space: React.ReactNode; type: React.ReactNode; name: React.ReactNode; onClick?: () => void; title?: string; className?: string }
+export declare function Identifier(props: IdentifierProps): React.ReactElement;
+export interface MetaLineProps { children?: React.ReactNode; className?: string }
+export declare function MetaLine(props: MetaLineProps): React.ReactElement;
+export interface SectionHeadingProps { title: React.ReactNode; aside?: React.ReactNode; as?: 'div' | 'h2' | 'h3'; className?: string }
+export declare function SectionHeading(props: SectionHeadingProps): React.ReactElement;
+
+export interface ListHeaderProps { title: React.ReactNode; count?: React.ReactNode; leading?: React.ReactNode; actions?: React.ReactNode; search?: React.ReactNode; className?: string }
+export declare function ListHeader(props: ListHeaderProps): React.ReactElement;
+export interface ListGroupProps { label: React.ReactNode; count?: React.ReactNode; children?: React.ReactNode; className?: string }
+export declare function ListGroup(props: ListGroupProps): React.ReactElement;
+export interface SelectionBarProps { count: number; onClear?: () => void; className?: string }
+export declare function SelectionBar(props: SelectionBarProps): React.ReactElement;
+
+export interface SideNavProps { title?: React.ReactNode; search?: React.ReactNode; children?: React.ReactNode; empty?: React.ReactNode; label?: string; className?: string }
+export declare function SideNav(props: SideNavProps): React.ReactElement;
+export interface SideNavGroupProps { label?: React.ReactNode; children?: React.ReactNode; className?: string }
+export declare function SideNavGroup(props: SideNavGroupProps): React.ReactElement;
+
+export interface QuickLookProps { icon?: IconName; title: React.ReactNode; subtitle?: React.ReactNode; footer?: React.ReactNode; onClose?: () => void; closing?: boolean; label?: string; scrimRef?: React.Ref<HTMLDivElement>; children?: React.ReactNode; className?: string }
+export declare const QuickLook: React.ForwardRefExoticComponent<QuickLookProps & React.RefAttributes<HTMLDivElement>>;
+
+export interface TableProps { head?: React.ReactNode[]; children?: React.ReactNode; variant?: 'card' | 'inset'; hover?: boolean; columns?: string; label?: string; className?: string; style?: React.CSSProperties }
+export declare function Table(props: TableProps): React.ReactElement;
+export interface TableRowProps extends Omit<React.HTMLAttributes<HTMLElement>, 'onClick'> { head?: boolean; tone?: 'danger'; onClick?: (event: React.MouseEvent) => void; children?: React.ReactNode; className?: string }
+export declare function TableRow(props: TableRowProps): React.ReactElement;
+
+export interface TimelineProps { children?: React.ReactNode; className?: string }
+export declare function Timeline(props: TimelineProps): React.ReactElement;
+export interface TimelineItemProps { current?: boolean; title?: React.ReactNode; meta?: React.ReactNode; aside?: React.ReactNode; summary?: React.ReactNode; open?: boolean; onToggle?: () => void; actions?: React.ReactNode; children?: React.ReactNode; className?: string }
+export declare function TimelineItem(props: TimelineItemProps): React.ReactElement;
+export interface DiffRowProps { label: React.ReactNode; from: React.ReactNode; to: React.ReactNode; className?: string }
+export declare function DiffRow(props: DiffRowProps): React.ReactElement;
+
+export interface CodeProps { children?: React.ReactNode; className?: string }
+export declare function Code(props: CodeProps): React.ReactElement;
+export interface TagProps { children?: React.ReactNode; icon?: IconName; onRemove?: () => void; removeLabel?: string; onAdd?: () => void; fixed?: boolean; className?: string }
+export declare function Tag(props: TagProps): React.ReactElement;
+export interface ColorPickerProps { colors: string[]; value?: number; onChange?: (index: number) => void; label?: string; popover?: boolean; disabled?: boolean; className?: string }
+export declare function ColorPicker(props: ColorPickerProps): React.ReactElement;
+
+export interface ShortcutRowProps {
+  label: React.ReactNode;
+  /** A second line, cut to one line with an ellipsis, e.g. what a range covers. */
+  detail?: React.ReactNode;
+  /** Keycaps, e.g. ['⇧', '⌘', 'C']. Empty or missing shows `emptyLabel`. */
+  keys?: string[] | null;
+  /** The last keycaps of a range: keys ['⌘', '1'] with to ['9'] reads "⌘ 1 to 9". */
+  to?: string[];
+  /** A word after the keys, e.g. 'click' for ⌘ click. */
+  after?: string;
+  /** The keys become a button that calls onRecord. */
+  editable?: boolean;
+  recording?: boolean;
+  /** Keycaps held so far while recording, e.g. the modifiers. */
+  preview?: string[];
+  /** Marks the row as changed from its default and shows a reset button when onReset is set. */
+  changed?: boolean;
+  onRecord?: () => void;
+  onReset?: () => void;
+  /** A line under the row, e.g. why a combo cannot be used or which action has it. */
+  message?: React.ReactNode;
+  tone?: 'neutral' | 'warning' | 'danger';
+  /** Buttons at the end of the message, e.g. Cancel and Replace. */
+  actions?: React.ReactNode;
+  emptyLabel?: string;
+  recordingLabel?: string;
+  className?: string;
+}
+export declare function ShortcutRow(props: ShortcutRowProps): React.ReactElement;
+
+export interface DatePickerProps { /** "YYYY-MM-DD", or "" for no date. */ value?: string; defaultValue?: string; /** Called with "YYYY-MM-DD", or "" when cleared. */ onChange?: (value: string) => void; /** Earliest and latest allowed dates, "YYYY-MM-DD". */ min?: string; max?: string; /** The view the calendar opens on; "year" suits birth dates. */ startView?: 'day' | 'month' | 'year'; placeholder?: string; label?: React.ReactNode; hint?: React.ReactNode; id?: string; size?: 'sm' | 'md'; disabled?: boolean; className?: string }
+export declare const DatePicker: React.ForwardRefExoticComponent<DatePickerProps & React.RefAttributes<HTMLInputElement>>;
+
 declare global {
   interface Window {
-    APM: { Icon: typeof Icon; Mark: typeof Mark; Spinner: typeof Spinner; Kbd: typeof Kbd; Command: typeof Command; Button: typeof Button; IconButton: typeof IconButton; Tooltip: typeof Tooltip; Input: typeof Input; PasswordInput: typeof PasswordInput; SearchField: typeof SearchField; Select: typeof Select; Textarea: typeof Textarea; Checkbox: typeof Checkbox; Switch: typeof Switch; SegmentedControl: typeof SegmentedControl; Tabs: typeof Tabs; Slider: typeof Slider; Badge: typeof Badge; ItemIcon: typeof ItemIcon; Avatar: typeof Avatar; NavItem: typeof NavItem; ItemRow: typeof ItemRow; FieldGroup: typeof FieldGroup; SecretField: typeof SecretField; SettingRow: typeof SettingRow; TotpCode: typeof TotpCode; StrengthMeter: typeof StrengthMeter; Progress: typeof Progress; Callout: typeof Callout; EmptyState: typeof EmptyState; Toast: typeof Toast; Dialog: typeof Dialog; Menu: typeof Menu; MenuList: typeof MenuList; CommandMenu: typeof CommandMenu; FileDrop: typeof FileDrop; Stepper: typeof Stepper; StatGroup: typeof StatGroup; CompareTable: typeof CompareTable; ChoiceGroup: typeof ChoiceGroup; ChoiceTile: typeof ChoiceTile; ReviewRow: typeof ReviewRow; Hint: typeof Hint; PageHeader: typeof PageHeader; Card: typeof Card; KeyValueList: typeof KeyValueList; KeyValue: typeof KeyValue; Status: typeof Status; Chip: typeof Chip; CodeBlock: typeof CodeBlock; StepList: typeof StepList; Meter: typeof Meter; TouchIdGlyph: typeof TouchIdGlyph; ApprovalSheet: typeof ApprovalSheet; Drawer: typeof Drawer; Severity: typeof Severity; FindingRow: typeof FindingRow; FixStep: typeof FixStep; ProblemList: typeof ProblemList; ProblemRow: typeof ProblemRow; EventRow: typeof EventRow; Sparkline: typeof Sparkline; QRCode: typeof QRCode; ApprovalWords: typeof ApprovalWords; DeviceRow: typeof DeviceRow; SyncStatus: typeof SyncStatus; SyncProgress: typeof SyncProgress; syncProgressText: typeof syncProgressText; initials: typeof initials; icons: IconName[]; totp: typeof totp; copyText: typeof copyText; qr: typeof qr; platformInfo: typeof platformInfo };
+    APM: { DatePicker: typeof DatePicker; Icon: typeof Icon; Mark: typeof Mark; Spinner: typeof Spinner; Kbd: typeof Kbd; Command: typeof Command; Button: typeof Button; IconButton: typeof IconButton; Tooltip: typeof Tooltip; Input: typeof Input; PasswordInput: typeof PasswordInput; SearchField: typeof SearchField; Select: typeof Select; Textarea: typeof Textarea; Checkbox: typeof Checkbox; Switch: typeof Switch; SegmentedControl: typeof SegmentedControl; setNativeSegments: typeof setNativeSegments; Tabs: typeof Tabs; Slider: typeof Slider; Badge: typeof Badge; ItemIcon: typeof ItemIcon; Avatar: typeof Avatar; NavItem: typeof NavItem; ItemRow: typeof ItemRow; FieldGroup: typeof FieldGroup; SecretField: typeof SecretField; SettingRow: typeof SettingRow; TotpCode: typeof TotpCode; Colorized: typeof Colorized; StrengthMeter: typeof StrengthMeter; Progress: typeof Progress; Callout: typeof Callout; EmptyState: typeof EmptyState; Toast: typeof Toast; Dialog: typeof Dialog; Menu: typeof Menu; MenuList: typeof MenuList; CommandMenu: typeof CommandMenu; FileDrop: typeof FileDrop; Stepper: typeof Stepper; StatGroup: typeof StatGroup; CompareTable: typeof CompareTable; ChoiceGroup: typeof ChoiceGroup; ChoiceTile: typeof ChoiceTile; ReviewRow: typeof ReviewRow; Hint: typeof Hint; PageHeader: typeof PageHeader; Card: typeof Card; KeyValueList: typeof KeyValueList; KeyValue: typeof KeyValue; Status: typeof Status; Chip: typeof Chip; CodeBlock: typeof CodeBlock; StepList: typeof StepList; Meter: typeof Meter; TouchIdGlyph: typeof TouchIdGlyph; ApprovalSheet: typeof ApprovalSheet; Drawer: typeof Drawer; Severity: typeof Severity; FindingRow: typeof FindingRow; FixStep: typeof FixStep; ProblemList: typeof ProblemList; ProblemRow: typeof ProblemRow; EventRow: typeof EventRow; Sparkline: typeof Sparkline; QRCode: typeof QRCode; ApprovalWords: typeof ApprovalWords; DeviceRow: typeof DeviceRow; SyncStatus: typeof SyncStatus; SyncProgress: typeof SyncProgress; syncProgressText: typeof syncProgressText; initials: typeof initials; Overline: typeof Overline; ToastHost: typeof ToastHost; OtpInput: typeof OtpInput; AuthFrame: typeof AuthFrame; AuthHead: typeof AuthHead; AuthCard: typeof AuthCard; AuthLink: typeof AuthLink; Divider: typeof Divider; KeyDerivation: typeof KeyDerivation; TouchIdButton: typeof TouchIdButton; Wizard: typeof Wizard; Generator: typeof Generator; PaneBar: typeof PaneBar; Breadcrumbs: typeof Breadcrumbs; ItemHero: typeof ItemHero; Identifier: typeof Identifier; MetaLine: typeof MetaLine; SectionHeading: typeof SectionHeading; ListHeader: typeof ListHeader; ListGroup: typeof ListGroup; SelectionBar: typeof SelectionBar; SideNav: typeof SideNav; SideNavGroup: typeof SideNavGroup; QuickLook: typeof QuickLook; Table: typeof Table; TableRow: typeof TableRow; Timeline: typeof Timeline; TimelineItem: typeof TimelineItem; DiffRow: typeof DiffRow; Code: typeof Code; Tag: typeof Tag; ColorPicker: typeof ColorPicker; ShortcutRow: typeof ShortcutRow; icons: IconName[]; totp: typeof totp; copyText: typeof copyText; qr: typeof qr; platformInfo: typeof platformInfo };
   }
 }

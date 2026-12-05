@@ -21,30 +21,15 @@ export function ImportExport() {
     <>
       <Head title="Import and export" description="Move your vault in and out of APM, passkeys included. You review every item before anything is written, and exports can be encrypted with a separate password." />
       <div className="io">
-        <div className="io-card">
-          <button type="button" className="io-hit" aria-label="Import items" onClick={() => ui.open("import")} disabled={disk.readonly} />
-          <span className="io-ic"><A.Icon name="file-up" size={18} /></span>
-          <b>Import</b>
-          <span>1Password, Bitwarden, KeePass, Credential Exchange, browser CSV or an APM export. Passkeys come along where the source includes them.</span>
-          <span className="io-meta">{lastImport ? "Last import " + U.ago(lastImport.ts) : "Nothing imported yet"}</span>
-          <Cli cmd="pm import <file>" />
-        </div>
-        <div className="io-card">
-          <button type="button" className="io-hit" aria-label="Export items" onClick={() => ui.open("export")} />
-          <span className="io-ic"><A.Icon name="file-down" size={18} /></span>
-          <b>Export</b>
-          <span>APM with every item type, Credential Exchange or Bitwarden with passkeys, or CSV and text. {passkeys ? U.n(passkeys, "passkey") + " can come along." : ""}</span>
-          <span className="io-meta">{lastExport ? "Last export " + U.ago(lastExport.ts) : "Never exported"}</span>
-          <Cli cmd="pm export --format cxf" />
-        </div>
-        <div className="io-card">
-          <button type="button" className="io-hit" aria-label="Compare with an export" onClick={() => ui.open("compare")} />
-          <span className="io-ic"><A.Icon name="arrow-up-down" size={18} /></span>
-          <b>Compare</b>
-          <span>Check an export or backup against your vault: what is only in the file, what changed and what is new since. Restore what you lost.</span>
-          <span className="io-meta">Nothing changes until you restore</span>
-          <Cli cmd="pm export compare <file>" />
-        </div>
+        <A.ChoiceTile variant="card" icon="file-up" title="Import" disabled={disk.readonly} onClick={() => ui.open("import")}
+          description="1Password, Bitwarden, KeePass, Credential Exchange, browser CSV or an APM export. Passkeys come along where the source includes them."
+          meta={lastImport ? "Last import " + U.ago(lastImport.ts) : "Nothing imported yet"} footer={<Cli cmd="pm import <file>" />} />
+        <A.ChoiceTile variant="card" icon="file-down" title="Export" onClick={() => ui.open("export")}
+          description={"APM with every item type, Credential Exchange or Bitwarden with passkeys, or CSV and text. " + (passkeys ? U.n(passkeys, "passkey") + " can come along." : "")}
+          meta={lastExport ? "Last export " + U.ago(lastExport.ts) : "Never exported"} footer={<Cli cmd="pm export --format cxf" />} />
+        <A.ChoiceTile variant="card" icon="arrow-up-down" title="Compare" onClick={() => ui.open("compare")}
+          description="Check an export or backup against your vault: what is only in the file, what changed and what is new since. Restore what you lost."
+          meta="Nothing changes until you restore" footer={<Cli cmd="pm export compare <file>" />} />
       </div>
       <Card title="Encrypted backup" description="A byte-for-byte copy of vault.dat. It opens with your current master password and nothing else, and you can compare it with your vault later."
 
@@ -86,17 +71,16 @@ export function Developer() {
             </div>
           </div>
           <div className="inj-vars">
-            <div className="envtable">
-              <div className="env-row is-head"><span>Variable</span><span>From</span><span>Value</span></div>
+            <A.Table className="inj-env" variant="inset" head={["Variable", "From", "Value"]}>
               {chosen.length === 0 && <div className="apm-card-empty">Pick at least one item.</div>}
               {chosen.map((i) => (
-                <div key={i.id} className="env-row">
+                <A.TableRow key={i.id}>
                   <input className="env-name mono" value={nameOf(i)} onChange={(e) => setNames(Object.assign({}, names, { [i.id]: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_") }))} aria-label={"Variable for " + titleOf(i)} spellCheck={false} />
                   <span className="ellipsis small">{titleOf(i)} <span className="muted">· {INJECT[i.type]}</span></span>
                   <span className="mono-small muted">••••{String(i.f[INJECT[i.type]] || "").slice(-4)}</span>
-                </div>
+                </A.TableRow>
               ))}
-            </div>
+            </A.Table>
           </div>
         </div>
         <div className="apm-card-pad stack-12">
@@ -104,9 +88,9 @@ export function Developer() {
           <div className="grid-2 is-top">
             <A.CodeBlock label=".apminject" maxHeight={170} copy={yaml}>{yaml}</A.CodeBlock>
             <div className="stack-8 inj-notes">
-              <span className="muted small">pm looks for <span className="mono-inline">.apminject</span> in the current folder and its parents, so a plain <span className="mono-inline">pm inject</span> works inside the project.</span>
+              <span className="muted small">pm looks for <A.Code>.apminject</A.Code> in the current folder and its parents, so a plain <A.Code>pm inject</A.Code> works inside the project.</span>
               <A.Button size="sm" icon="file-down" disabled={!chosen.length} onClick={() => saveFile(".apminject", yaml + "\n", "text/yaml")}>Save .apminject</A.Button>
-              <span className="muted small">End the session and wipe the variables with <span className="mono-inline">pm inject kill</span>.</span>
+              <span className="muted small">End the session and wipe the variables with <A.Code>pm inject kill</A.Code>.</span>
             </div>
           </div>
         </div>
@@ -135,8 +119,8 @@ function CommandLine() {
   return (
     <Card title="Command line" flush cli="which pm">
       {managed && <PmCommand app={app} />}
-      {(info.engine || info.pmPath) && <A.SettingRow title="Engine" description={<span className="mono-inline path-wrap">{home(engine.path) || "Not found"}</span>}><A.Status tone={engine.path && engine.source !== "missing" ? "success" : "warning"}>{ENGINE_SOURCE[engine.source] || (engine.path ? "Found" : "Missing")}</A.Status></A.SettingRow>}
-      <A.SettingRow title="Use this vault from the terminal" description={<span>pm uses a <span className="mono-inline">vault.dat</span> next to itself if there is one, otherwise <span className="mono-inline">~/.apm/vault.dat</span>. <span className="mono-inline">APM_VAULT_PATH</span> points it anywhere else.</span>}><A.Button size="sm" icon="copy" onClick={() => { act.copyValue(env); ui.toast({ title: "Copied the export line", description: "Add it to your shell profile.", tone: "neutral", icon: "copy" }); }}>Copy export</A.Button></A.SettingRow>
+      {(info.engine || info.pmPath) && <A.SettingRow title="Engine" description={<A.Code className="path-wrap">{home(engine.path) || "Not found"}</A.Code>}><A.Status tone={engine.path && engine.source !== "missing" ? "success" : "warning"}>{ENGINE_SOURCE[engine.source] || (engine.path ? "Found" : "Missing")}</A.Status></A.SettingRow>}
+      <A.SettingRow title="Use this vault from the terminal" description={<span>pm uses a <A.Code>vault.dat</A.Code> next to itself if there is one, otherwise <A.Code>~/.apm/vault.dat</A.Code>. <A.Code>APM_VAULT_PATH</A.Code> points it anywhere else.</span>}><A.Button size="sm" icon="copy" onClick={() => { act.copyValue(env); ui.toast({ title: "Copied the export line", description: "Add it to your shell profile.", tone: "neutral", icon: "copy" }); }}>Copy export</A.Button></A.SettingRow>
     </Card>
   );
 }
@@ -163,7 +147,7 @@ function PmCommand({ app }) {
     refresh();
   };
   const found = (cli && cli.found) || {};
-  const at = <span className="mono-inline">{home(found.path)}</span>;
+  const at = <A.Code>{home(found.path)}</A.Code>;
   let description, action = null;
   if (!cli) description = "Checking…";
   else if (!cli.supported) description = cli.reason || "Not available on this system.";
@@ -229,7 +213,7 @@ function DestroyDialog({ onClose }) {
       footer={phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="danger" disabled={typed !== disk.meta.name} onClick={go}>Destroy vault</A.Button></> : null}>
       {phase === "ask" ? (
         <div className="stack-12">
-          <A.Input label={<span>Type <b className="mono-inline">{disk.meta.name}</b> to confirm</span>} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
+          <A.Input label={<span>Type <b><A.Code>{disk.meta.name}</A.Code></b> to confirm</span>} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
           {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
         </div>
       ) : <div className="destroy-run"><A.Spinner size={16} /><span>Deleting vault.dat and its history…</span></div>}

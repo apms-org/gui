@@ -1,6 +1,6 @@
 import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
-import { fmtSize, customFields } from "../lib/types.js";
+import { fmtSize, customFields, isSecretKind } from "../lib/types.js";
 import { ui } from "../lib/ui.js";
 import { A as act } from "../lib/store.js";
 import { GeneratorPopover } from "./generator.jsx";
@@ -13,15 +13,23 @@ export function copied(label, value, secret, clip) {
   ui.toast({ title: "Copied " + String(label).toLowerCase(), description: secret ? null : String(value).length > 42 ? String(value).slice(0, 42) + "…" : String(value), countdown: secret && secs ? secs : 0, tone: "success" });
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Today as YYYY-MM-DD in local time.
+function todayISO() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
 function parseEnv(s) {
   return String(s || "").split(/\n|,(?=\s*[A-Za-z_][A-Za-z0-9_]*=)/).map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.indexOf("="); return i > 0 ? { k: x.slice(0, i).trim(), v: x.slice(i + 1).trim() } : { k: x, v: "" }; });
 }
 
 export function FieldView({ def, value, item, clip, onUseCode }) {
-  const onCopy = (label, v) => { copied(label, v, ["password", "secret", "secretBlock", "totp"].includes(def.kind), clip); };
+  const onCopy = (label, v) => { copied(label, v, isSecretKind(def.kind), clip); };
   const k = def.kind;
   if (value == null || value === "" || (Array.isArray(value) && !value.length)) return null;
-  if (k === "totp") return <A.SecretField label={def.label} icon={def.icon} totp={value} onCopy={onCopy} />;
+  if (k === "totp") return <A.SecretField label="One-time code" icon={def.icon} totp={value} onCopy={onCopy} />;
   if (k === "password" || k === "secret") {
     const s = k === "password" ? U.strength(value) : null;
     return (
@@ -30,24 +38,29 @@ export function FieldView({ def, value, item, clip, onUseCode }) {
       </A.SecretField>
     );
   }
+  if (k === "secretDate") {
+    // Revealed it reads as a date; the copy is the stored YYYY-MM-DD.
+    const shown = ISO_DATE.test(value) ? U.date(new Date(value + "T00:00:00").getTime()) : String(value);
+    return <A.SecretField label={def.label} icon={def.icon} value={shown} secret copy={() => copied(def.label, String(value), true, clip)} />;
+  }
   if (k === "secretBlock") return <A.SecretField label={def.label} icon={def.icon} value={String(value)} secret multiline onCopy={onCopy} />;
   if (k === "multiline") return <A.SecretField label={def.label} icon={def.icon} value={String(value)} multiline onCopy={onCopy} />;
   if (k === "url") { const href = /^https?:/.test(value) ? value : "https://" + value; return <A.SecretField label={def.label} icon={def.icon} value={String(value).replace(/^https?:\/\//, "")} href={href} onCopy={onCopy} />; }
   if (k === "email") return <A.SecretField label={def.label} icon={def.icon} value={value} onCopy={onCopy} />;
   if (k === "bool") return <A.SecretField label={def.label} icon={def.icon} value={value ? "Yes" : "No"} copyable={false} />;
-  if (k === "date") { const dt = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + "T00:00:00") : null; const days = dt ? Math.round((dt - Date.now()) / 86400000) : null; return (
+  if (k === "date") { const dt = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + "T00:00:00") : null; const today = new Date().setHours(0, 0, 0, 0); const days = dt ? Math.round((dt - today) / 86400000) : null; return (
     <A.SecretField label={def.label} icon={def.icon} value={dt ? U.date(dt.getTime()) : value} copyValue={value} onCopy={onCopy}>
-      {days != null && days < 60 && <span className={cx("due", days < 0 ? "is-danger" : days < 30 ? "is-warning" : "")}>{days < 0 ? "Expired " + Math.abs(days) + " days ago" : days === 0 ? "Expires today" : "In " + days + " days"}</span>}
+      {days != null && days < 60 && <span className={cx("due", days < 0 ? "is-danger" : days < 30 ? "is-warning" : "")}>{days < 0 ? "Expired " + U.n(-days, "day") + " ago" : days === 0 ? "Expires today" : "In " + U.n(days, "day")}</span>}
     </A.SecretField>
   ); }
   if (k === "list") return value.map((v, i) => { const href = /^https?:/.test(v) ? v : "https://" + v; return <A.SecretField key={i} label={i === 0 ? def.label : ""} icon={i === 0 ? def.icon : null} value={String(v).replace(/^https?:\/\//, "")} href={href} onCopy={onCopy} />; });
-  if (k === "tags") return <div className="apm-sf"><div className="apm-sf-label"><A.Icon name={def.icon || "tag"} size={14} /><span>{def.label}</span></div><div className="apm-sf-body"><div className="tagrow">{value.map((t) => <A.Badge key={t} outline icon="tag">{t}</A.Badge>)}</div></div><div /></div>;
+  if (k === "tags") return <div className="apm-sf"><div className="apm-sf-label"><A.Icon name={def.icon || "tag"} size={14} /><span>{def.label}</span></div><div className="apm-sf-body"><div className="chips">{value.map((t) => <A.Badge key={t} outline icon="tag">{t}</A.Badge>)}</div></div><div /></div>;
   if (k === "env") {
     const rows = parseEnv(value);
     return (
       <div className="apm-sf is-block">
         <div className="apm-sf-label"><A.Icon name={def.icon} size={14} /><span>{def.label}</span></div>
-        <div className="apm-sf-body"><div className="envtable">{rows.map((r) => <EnvRow key={r.k} k={r.k} v={r.v} clip={clip} />)}</div></div>
+        <div className="apm-sf-body"><A.Table className="env-list" variant="inset">{rows.map((r) => <EnvRow key={r.k} k={r.k} v={r.v} clip={clip} />)}</A.Table></div>
         <div className="apm-sf-actions"><A.IconButton icon="copy" label="Copy as .env" onClick={() => copied(".env", rows.map((r) => r.k + "=" + r.v).join("\n"), true, clip)} /></div>
       </div>
     );
@@ -62,11 +75,11 @@ export function FieldView({ def, value, item, clip, onUseCode }) {
 function EnvRow({ k, v, clip }) {
   const [shown, setShown] = React.useState(false);
   return (
-    <div className="envrow">
+    <A.TableRow>
       <span className="envkey">{k}</span>
       <span className={cx("envval", !shown && "is-masked")} onClick={() => copied(k, v, true, clip)} title="Click to copy">{shown ? v : "•".repeat(Math.min(Math.max(v.length, 8), 16))}</span>
       <A.IconButton icon={shown ? "eye-off" : "eye"} label={shown ? "Hide" : "Reveal"} size="xs" onClick={() => setShown(!shown)} />
-    </div>
+    </A.TableRow>
   );
 }
 
@@ -152,18 +165,17 @@ function FileView({ def, file, item }) {
   );
 }
 
-export function FieldEdit({ def, value, onChange, autoFocus, policy, generate }) {
+export function FieldEdit({ def, value, onChange, autoFocus, generate }) {
   const k = def.kind;
   const id = "fe-" + def.key;
   const req = def.required ? <span className="req" aria-hidden="true">*</span> : null;
   const label = <span>{def.label}{req}</span>;
   if (k === "password") {
     const s = U.strength(value || "");
-    const polErr = policy && value && (value.length < policy.min_length || (policy.require_uppercase && !/[A-Z]/.test(value)) || (policy.require_numbers && !/\d/.test(value)) || (policy.require_symbols && !/[^A-Za-z0-9]/.test(value)));
     return (
       <div className="fe">
         <A.Input id={id} label={label} type="text" className="fe-pw" value={value || ""} onChange={(e) => onChange(e.target.value)} autoFocus={autoFocus} spellCheck={false} autoComplete="off" icon={def.icon}
-          trailing={<GeneratorPopover defaultOpen={generate} onUse={(v) => onChange(v)} />} invalid={!!polErr} hint={polErr ? "Policy “" + policy.name + "” needs " + policy.min_length + "+ characters" + (policy.require_uppercase ? ", an uppercase letter" : "") + (policy.require_numbers ? ", a number" : "") + (policy.require_symbols ? ", a symbol" : "") + "." : def.hint} />
+          trailing={<GeneratorPopover defaultOpen={generate} onUse={(v) => onChange(v)} />} hint={def.hint} />
         {value ? <A.StrengthMeter score={s.score} bits={s.bits} detail={U.crackPhrase(s.bits)} /> : null}
       </div>
     );
@@ -172,6 +184,8 @@ export function FieldEdit({ def, value, onChange, autoFocus, policy, generate })
   if (k === "secretBlock" || k === "env") return <A.Textarea id={id} label={label} mono rows={k === "env" ? 4 : 6} value={value || ""} onChange={(e) => onChange(e.target.value)} placeholder={k === "env" ? "KEY=value" : "-----BEGIN ...-----"} hint={def.hint} />;
   if (k === "multiline" || k === "note") return <A.Textarea id={id} label={label} rows={k === "note" ? 10 : 3} value={value || ""} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder} />;
   if (k === "select") return <A.Select id={id} label={label} value={value || def.options[0]} onChange={onChange} options={def.options} icon={def.icon} />;
+  // Edited plainly, like other secrets; hidden only when viewed.
+  if (k === "secretDate") return <A.DatePicker id={id} label={label} value={value || ""} onChange={(v) => onChange(v || "")} max={todayISO()} startView="year" />;
   if (k === "date") return <A.Input id={id} label={label} type="date" value={value || ""} onChange={(e) => onChange(e.target.value)} icon={def.icon} />;
   if (k === "number") return <A.Input id={id} label={label} type="number" className="mono-input" value={value || ""} onChange={(e) => onChange(e.target.value)} icon={def.icon} placeholder={def.placeholder} />;
   if (k === "bool") return <div className="fe fe-bool"><A.Checkbox checked={!!value} onChange={onChange} label={def.label} description="Shown first in Contacts and on the lock screen card." /></div>;
@@ -188,7 +202,7 @@ function ListEdit({ def, label, value, onChange }) {
   return (
     <div className="apm-field">
       <span className="apm-label">{label}</span>
-      {value.length > 0 && <div className="tagrow">{value.map((x) => <span key={x} className="space-chip">{x}<button type="button" aria-label={"Remove " + x} onClick={() => onChange(value.filter((y) => y !== x))}><A.Icon name="x" size={12} /></button></span>)}</div>}
+      {value.length > 0 && <div className="chips">{value.map((x) => <A.Tag key={x} onRemove={() => onChange(value.filter((y) => y !== x))}>{x}</A.Tag>)}</div>}
       <div className="inline-add"><A.Input placeholder={def.placeholder || (def.kind === "tags" ? "Add a tag" : "Add")} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} onBlur={() => { if (def.kind === "list" && v.trim()) add(); }} icon={def.icon} /><A.Button onClick={add} disabled={!v.trim()}>Add</A.Button></div>
     </div>
   );

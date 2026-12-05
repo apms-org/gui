@@ -153,16 +153,16 @@ function ConnectCard({ list, err, onRetry }) {
     return (
       <Card title="Connect an assistant">
         <A.EmptyState icon="plug" title="Can't list assistants" action={<A.Button size="sm" icon="refresh-cw" onClick={onRetry}>Try again</A.Button>}>
-          {err.code === "unsupported" ? "This version of pm doesn't know the assistant list yet." : err.error} Run <span className="mono-inline">pm mcp add</span> in a terminal to connect one.
+          {err.code === "unsupported" ? "This version of pm doesn't know the assistant list yet." : err.error} Run <A.Code>pm mcp add</A.Code> in a terminal to connect one.
         </A.EmptyState>
       </Card>
     );
   }
   if (!list) {
-    return <Card title="Connect an assistant"><div className="ai-loading muted small"><A.Spinner size={14} />Loading assistants</div></Card>;
+    return <Card title="Connect an assistant"><A.Spinner size={14} label="Loading assistants" /></Card>;
   }
   if (!list.length) {
-    return <Card title="Connect an assistant"><div className="apm-card-empty">No assistants to set up. Run <span className="mono-inline">pm mcp add</span> in a terminal.</div></Card>;
+    return <Card title="Connect an assistant"><div className="apm-card-empty">No assistants to set up. Run <A.Code>pm mcp add</A.Code> in a terminal.</div></Card>;
   }
   const restart = h.restart === true ? "Restart " + h.name + "." : typeof h.restart === "string" ? h.restart.trim() : "";
   const steps = [];

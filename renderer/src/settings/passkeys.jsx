@@ -15,24 +15,19 @@ export function Passkeys() {
   const seen = act.bridgeSeen();
   const live = !!(seen && now - seen.ts < LIVE_MS);
   React.useEffect(() => { act.bridgeInfo(); }, []);
-  const passkeys = disk.items.reduce((n, it) => n + (it.passkeys || []).length, 0);
   return (
     <>
       <Head title="Browser extension" description="APM for Chrome fills logins, one-time codes and passkeys from this vault. It talks to this app over a loopback bridge, or to pm when the app is closed, and cannot decrypt anything on its own." />
-      <Card title="Browser bridge"
-        actions={seen ? <A.Status tone={live ? "success" : "neutral"} pulse={live}>{(seen.client || "A browser") + " · " + activeFor(seen.ts, now)}</A.Status> : <A.Status tone="neutral">No browser connected yet</A.Status>}
-        footNote={b.running ? <span>Listening on <span className="mono-inline">127.0.0.1:{b.port}</span>. Loopback only. A browser needs your approval here before it can read anything.</span> : <span>Not running. Another app may be using port <span className="mono-inline">{b.port}</span>. Quit it and restart APM.</span>}>
-        <div className="bridge">
-          <div className="bridge-node"><span className="bridge-ic"><A.Icon name="globe" size={16} /></span><b>APM for Chrome</b><span className="muted small">{seen ? (live ? "Active" : "Idle") : "Not connected"}</span></div>
-          <div className={cx("bridge-wire", b.running && "is-live")}><i /><span className="mono-small">bearer token</span></div>
-          <div className="bridge-node"><span className="bridge-ic is-app"><A.Mark size={18} /></span><b>APM</b><span className="muted small">{b.running ? <A.Status tone="success" pulse>Running</A.Status> : <A.Status tone="neutral">Stopped</A.Status>}</span></div>
-          <div className={cx("bridge-wire", b.running && "is-live")}><i /><span className="mono-small">decrypts</span></div>
-          <div className="bridge-node"><span className="bridge-ic"><A.Icon name="file-lock-2" size={16} /></span><b>vault.dat</b><span className="muted small">{passkeys} passkeys</span></div>
-        </div>
-      </Card>
-      <Card title="Manual pairing" description="If a browser cannot connect with a code, enter this token in the extension's options. Rotating it disconnects every browser until you connect it again."
-        footer={<A.Button size="sm" icon="refresh-ccw" onClick={() => ui.open("confirm", { title: "Rotate the pairing token?", description: "Every browser using the old token is disconnected until you connect it again.", icon: "refresh-ccw", confirm: "Rotate token", onConfirm: async () => { const r = await act.bridgeRotate(); if (r.ok) ui.toast({ title: "Pairing token rotated" }); } })}>Rotate</A.Button>}>
-        <div className="token-box"><Masked value={b.token} keep={6} /></div>
+      <Card flush>
+        <A.SettingRow icon="globe" title={seen ? seen.client || "A browser" : "No browser connected yet"} description={seen ? (live ? "Active now" : "Last active " + activeFor(seen.ts, now)) : "Install APM for Chrome and connect it with the code it shows."}>
+          <A.Status tone={live ? "success" : "neutral"}>{live ? "Active" : seen ? "Idle" : "Not connected"}</A.Status>
+        </A.SettingRow>
+        <A.SettingRow icon="server" title={b.running ? <>Listening on <A.Code>127.0.0.1:{b.port}</A.Code></> : <>Not running on <A.Code>127.0.0.1:{b.port}</A.Code></>} description={b.running ? "Loopback only. A browser needs your approval here before it can read anything." : "Another app may be using this port. Quit it and restart APM."}>
+          <A.Status tone={b.running ? "success" : "neutral"}>{b.running ? "Running" : "Stopped"}</A.Status>
+        </A.SettingRow>
+        <A.SettingRow icon="key-round" title="Pairing token" description={<>For a browser that cannot connect with a code: paste it in the extension's options. Rotating it disconnects every browser. <Masked value={b.token} keep={6} /></>}>
+          <A.Button size="sm" icon="refresh-ccw" onClick={() => ui.open("confirm", { title: "Rotate the pairing token?", description: "Every browser using the old token is disconnected until you connect it again.", icon: "refresh-ccw", confirm: "Rotate token", onConfirm: async () => { const r = await act.bridgeRotate(); if (r.ok) ui.toast({ title: "Pairing token rotated" }); } })}>Rotate</A.Button>
+        </A.SettingRow>
       </Card>
     </>
   );

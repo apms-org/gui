@@ -2,6 +2,7 @@ import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { useStore, A as act, store } from "../lib/store.js";
 import { ui } from "../lib/ui.js";
+import * as K from "../lib/keys.js";
 
 export const SPACE_COLORS = ["#8b8b94", "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#ec4899", "#71717a"];
 
@@ -22,7 +23,7 @@ export function SpaceSwitcher() {
     { label: "Default", hint: String(count("")), onSelect: () => store.savePrefs({ space: "" }) },
     ...disk.spaces.map((s) => ({ label: s.name, hint: String(count(s.name)), onSelect: () => store.savePrefs({ space: s.name }) })),
     { separator: true },
-    { label: "New space…", icon: "folder-plus", kbd: "⇧ ⌘ N", onSelect: () => ui.open("space-new") },
+    { label: "New space…", icon: "folder-plus", kbd: K.kbd("space-new", prefs.keys), onSelect: () => ui.open("space-new") },
     { label: "Manage spaces…", icon: "settings", onSelect: () => ui.go({ view: "settings", section: "spaces" }) }
   ];
   return (
@@ -60,7 +61,7 @@ export function SpaceRenameDialog({ id, onClose }) {
   return (
     <A.Dialog open onClose={onClose} size="sm" icon="pencil" title={"Rename “" + sp.name + "”"} description="Items in this space move with it." footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" onClick={go} disabled={!name.trim() || name.trim() === sp.name}>Rename</A.Button></>}>
       <form onSubmit={(e) => { e.preventDefault(); go(); }}><A.Input label="Name" value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} invalid={!!err} hint={err} autoFocus /></form>
-      <div className="stack-8"><span className="apm-label">Color</span><div className="colorpick">{SPACE_COLORS.slice(0, 7).map((c, i) => <button key={c} type="button" className={sp.color === i ? "is-on" : ""} style={{ background: c }} aria-label={"Color " + (i + 1)} onClick={() => act.spaceColor(id, i)} />)}</div></div>
+      <div className="stack-8"><span className="apm-label">Color</span><A.ColorPicker colors={SPACE_COLORS.slice(0, 7)} value={sp.color} onChange={(i) => act.spaceColor(id, i)} /></div>
     </A.Dialog>
   );
 }

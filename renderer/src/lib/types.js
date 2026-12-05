@@ -24,7 +24,7 @@ export const TYPES = [
     blurb: "A network name and its password.",
     fields: [f("ssid", "Network name", "text", { required: true, placeholder: "Home-5G" }), f("password", "Password", "password", { required: true, icon: "key-round" }), f("security_type", "Security", "select", { icon: "shield-check", options: ["WPA3 Personal", "WPA2 Personal", "WPA2 Enterprise", "WEP", "Open"] }), f("router_ip", "Router address", "text", { icon: "server", mono: true, placeholder: "192.168.1.1" })],
     sub: (x) => [x.ssid, x.security_type].filter(Boolean).join(" · ") },
-  { id: "govid", label: "Government ID", plural: "Identities", icon: "id-card", cat: "personal", titleKey: "name", primary: "id_number",
+  { id: "govid", label: "Government ID", plural: "Government IDs", icon: "id-card", cat: "personal", titleKey: "name", primary: "id_number",
     blurb: "Passport, driver's license, voter or national ID.",
     fields: [f("name", "Name", "text", { required: true, placeholder: "Passport" }), f("type", "Document", "select", { icon: "id-card", options: ["Passport", "Driver's License", "Voter ID", "National ID"] }), f("id_number", "ID number", "secret", { required: true, icon: "hash", mono: true }), f("expiry", "Expires", "date", { icon: "calendar" })],
     sub: (x) => [x.type, x.expiry ? "expires " + x.expiry.slice(0, 4) : ""].filter(Boolean).join(" · ") },
@@ -40,6 +40,10 @@ export const TYPES = [
     blurb: "A person, with an emergency flag.",
     fields: [f("name", "Name", "text", { required: true, placeholder: "Riya Shah" }), f("phone", "Phone", "phone", { icon: "phone", mono: true }), f("email", "Email", "email", { icon: "at-sign" }), f("address", "Address", "multiline", { icon: "map-pin" }), f("emergency", "Emergency contact", "bool", { icon: "life-buoy" })],
     sub: (x) => x.email || x.phone || "" },
+  { id: "identity", label: "Identity", plural: "Identities", icon: "user-round", cat: "personal", titleKey: "name", primary: "email",
+    blurb: "Your name, address and phone, for filling forms.",
+    fields: [f("name", "Name", "text", { required: true, placeholder: "Home" }), f("first_name", "First name", "text", { icon: "user" }), f("middle_name", "Middle name", "text", { icon: "user" }), f("last_name", "Last name", "text", { icon: "user" }), f("email", "Email", "email", { icon: "at-sign" }), f("phone", "Phone", "phone", { icon: "phone", mono: true }), f("company", "Company", "text", { icon: "building-2" }), f("job_title", "Job title", "text", { icon: "building-2" }), f("address1", "Address line 1", "text", { icon: "map-pin", placeholder: "Street and number" }), f("address2", "Address line 2", "text", { icon: "map-pin", placeholder: "Apartment, suite, floor" }), f("city", "City", "text", { icon: "map-pin" }), f("state", "State or region", "text", { icon: "map-pin" }), f("postal_code", "Postal code", "text", { icon: "hash", mono: true }), f("country", "Country", "text", { icon: "globe" }), f("birth_date", "Date of birth", "secretDate", { icon: "calendar", placeholder: "YYYY-MM-DD" })],
+    sub: (x) => [[x.first_name, x.last_name].filter(Boolean).join(" "), x.city].filter(Boolean).join(" · ") },
   { id: "recovery", label: "Recovery codes", plural: "Recovery codes", icon: "life-buoy", cat: "personal", titleKey: "service", primary: "codes",
     blurb: "Backup codes for when you lose your second factor.",
     fields: [f("service", "Service", "text", { required: true, placeholder: "GitHub" }), f("codes", "Codes", "codes", { required: true, icon: "list" })],
@@ -123,7 +127,10 @@ export const getType = (id) => BY[id] || BY.note;
 export const titleOf = (it) => { const t = getType(it.type); return (it.f && it.f[t.titleKey]) || t.label; };
 export const subOf = (it) => { try { return getType(it.type).sub(it.f || {}) || ""; } catch (e) { return ""; } };
 export const passwordKey = (type) => (type === "password" || type === "wifi" ? "password" : null);
-export const secretKeys = (type) => getType(type).fields.filter((x) => ["password", "secret", "secretBlock", "totp", "codes"].includes(x.kind)).map((x) => x.key);
+// Kinds whose values are masked until revealed and copied like passwords.
+// secretDate is a YYYY-MM-DD date kept hidden, such as a date of birth.
+export const isSecretKind = (kind) => ["password", "secret", "secretBlock", "secretDate", "totp", "codes"].includes(kind);
+export const secretKeys = (type) => getType(type).fields.filter((x) => isSecretKind(x.kind)).map((x) => x.key);
 export const customFields = (v) => (Array.isArray(v) ? v : []).filter((x) => x && (x.label || x.value));
 export const primaryValue = (it) => {
   const t = getType(it.type);
@@ -134,10 +141,4 @@ export const primaryValue = (it) => {
 export const EXPORTABLE = ["password", "totp", "token", "note", "apikey", "ssh_key", "wifi", "recovery"];
 export const INJECT = { password: "password", totp: "secret", token: "token", note: "content", apikey: "key", ssh_key: "private_key", wifi: "password", recovery: "codes", certificate: "private_key", cloud: "secret_key", docker: "token", ssh_config: "private_key" };
 export const fmtSize = fmtBytes;
-export const activePolicy = (disk) => {
-  const p = disk && disk.meta && disk.meta.policy;
-  if (!p) return null;
-  if (typeof p === "string") return (disk.policies || []).find((x) => x.name === p) || { name: p, min_length: 0 };
-  return p;
-};
 export const byAi = (it) => it.source === "ai" || String(it.createdBy || "").toLowerCase() === "ai";

@@ -5,7 +5,7 @@ import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { useNow } from "../settings/common.jsx";
 import { PairTimer } from "./pair.jsx";
-import { AuthFrame, OtpInput, tildify } from "./auth.jsx";
+import { tildify } from "./auth.jsx";
 
 // APM Sync surfaces that live outside the Settings page: the steps a pending
 // device takes, Link a device, the approval prompt, the new-password prompt,
@@ -37,7 +37,7 @@ export function PendingFlow({ status, autoLink, onCancel, cancelLabel }) {
       {me.words && me.words.length ? <A.ApprovalWords words={me.words} size="lg" /> : null}
       <A.Status tone="accent" pulse>Waiting for approval</A.Status>
       <div className="sync-flow-other">
-        <div className="sync-flow-label">Other ways</div>
+        <A.Overline>Other ways</A.Overline>
         {tiles}
       </div>
       {onCancel && <div className="sync-flow-foot is-split"><A.Button onClick={onCancel}>{cancelLabel || "Cancel"}</A.Button></div>}
@@ -104,7 +104,7 @@ function EmailCodeStep({ email, onBack }) {
         <h3 className="sync-flow-title">Email me a code</h3>
         <p className="sync-flow-sub">{sent ? "A 6-digit code is on its way to " + (email || "your account's email") + ". It works for 10 minutes." : "Sending a 6-digit code to " + (email || "your account's email") + "."}</p>
       </div>
-      <OtpInput value={code} onChange={(v) => { setCode(v); if (v.length === 6) verify(v); }} invalid={!!err} autoFocus />
+      <A.OtpInput value={code} onChange={(v) => { setCode(v); if (v.length === 6) verify(v); }} invalid={!!err} autoFocus />
       {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
       <div className="sync-flow-foot">
         <A.Button icon="arrow-left" onClick={onBack} disabled={!!busy}>Back</A.Button>
@@ -141,7 +141,7 @@ function LinkDialog({ onClose }) {
       footerStart={link && !over ? <PairTimer left={left} /> : null}
       footer={over || err ? <><A.Button onClick={onClose}>Close</A.Button><A.Button variant="primary" icon="refresh-cw" loading={busy} onClick={make}>New code</A.Button></> : <A.Button onClick={onClose}>Done</A.Button>}>
       {err ? <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>
-        : !link ? <div className="link-wait"><A.Spinner size={20} /><span>Making a code</span></div>
+        : !link ? <div className="link-wait"><A.Spinner size={20} label="Making a code" stacked /></div>
         : over ? <div className="link-wait"><A.Icon name="clock" size={20} /><span>This code expired. Make a new one.</span></div>
         : <>
           <A.QRCode value={link.payload} size={184} label="QR code to link a device" />
@@ -307,38 +307,31 @@ export function SignInNew({ onCancel, existing: existingProp }) {
   const cancel = async () => { if (phase !== "form") await act.signOut(); };
   const pending = phase === "working" && st && st.signedIn && st.device && st.device.status === "pending";
   const pulling = phase === "done" || (phase === "working" && st && st.signedIn && st.device && st.device.status === "approved");
-  const head = (icon, title, sub) => (
-    <div className="rec-head">
-      <span className="rec-icon"><A.Icon name={icon} size={20} /></span>
-      <h1 className="title-1">{title}</h1>
-      {sub && <p className="auth-sub">{sub}</p>}
-    </div>
-  );
+  const head = (icon, title, sub) => <A.AuthHead icon={icon} title={title} description={sub || undefined} />;
   if (pending) {
     return (
-      <AuthFrame wide>
+      <A.AuthFrame wide>
         {head("smartphone", "Approve this device", "Signed in as " + st.email + ". One more step: approve this device from one that already syncs.")}
-        <div className="rec-card"><PendingFlow status={st} autoLink={link} onCancel={cancel} cancelLabel="Cancel sign-in" /></div>
-      </AuthFrame>
+        <A.AuthCard><PendingFlow status={st} autoLink={link} onCancel={cancel} cancelLabel="Cancel sign-in" /></A.AuthCard>
+      </A.AuthFrame>
     );
   }
   if (phase !== "form") {
     const syncing = pulling;
     return (
-      <AuthFrame wide>
+      <A.AuthFrame wide>
         {head(syncing ? "cloud-check" : "log-in", syncing ? "Getting your vault" : "Signing in", syncing ? "Downloading and decrypting your items. A large vault can take a minute." : "Checking your email and master password.")}
-        <div className="rec-card sync-progress">
+        <A.AuthCard className="sync-progress" footerStart={!syncing && <A.Button onClick={cancel}>Cancel</A.Button>}>
           {syncing && st && st.sync.progress ? <A.SyncProgress {...st.sync.progress} className="sync-first-pull" /> : <A.Progress indeterminate label={syncing ? "Getting your vault" : "Signing in"} />}
           <span className="sync-machinery">{syncing ? "XChaCha20-Poly1305 · decrypting on this device" : "Deriving your sign-in key · Argon2id · t=3 · 64 MiB · p=4"}</span>
-          {!syncing && <div className="rec-foot"><A.Button onClick={cancel}>Cancel</A.Button></div>}
-        </div>
-      </AuthFrame>
+        </A.AuthCard>
+      </A.AuthFrame>
     );
   }
   return (
-    <AuthFrame wide>
+    <A.AuthFrame wide>
       {head("cloud", "Sign in to your APM account", "Get your vault from a device that already syncs. Your account's master password becomes this device's master password.")}
-      <form className="rec-card" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <A.AuthCard as="form" onSubmit={(e) => { e.preventDefault(); submit(); }} footerStart={<A.Button icon="arrow-left" onClick={onCancel}>Back</A.Button>} footer={<A.Button type="submit" variant="primary" disabled={!email.trim() || !pw}>Sign in</A.Button>}>
         <A.Input label="Email" type="email" value={email} onChange={(e) => onEmail(e.target.value)} autoFocus autoComplete="username" icon="at-sign" size="lg" hint={link ? "Filled in from the link code. It approves this device after you sign in." : "Or paste a link code from another device."} />
         <A.Input label="Master password" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" icon="lock" size="lg" />
         {existing && <div className="vault-target">
@@ -348,11 +341,7 @@ export function SignInNew({ onCancel, existing: existingProp }) {
         {existing && <p className="sync-fine">Your current vault stays as it is. Switch between them with Open an existing vault.</p>}
         {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
         <p className="sync-fine">Your master password never leaves this device. APM sends the server a key derived from it with Argon2id, and every item is decrypted here.</p>
-        <div className="rec-foot">
-          <A.Button icon="arrow-left" onClick={onCancel}>Back</A.Button>
-          <A.Button type="submit" variant="primary" disabled={!email.trim() || !pw}>Sign in</A.Button>
-        </div>
-      </form>
-    </AuthFrame>
+      </A.AuthCard>
+    </A.AuthFrame>
   );
 }

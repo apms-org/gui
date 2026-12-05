@@ -23,6 +23,19 @@ const RENDERER_KEYS = new Set([
   "CmdOrCtrl+Alt+4"
 ]);
 
+// Custom shortcuts from the renderer: { action: accelerator | null }. Only
+// known actions with a plain accelerator (or null, no shortcut) get through.
+const ACCELERATOR = /^(CmdOrCtrl\+)?(Ctrl\+)?(Alt\+)?(Shift\+)?[^+\s]{1,12}$/;
+function menuKeys(keys) {
+  const out = {};
+  if (!keys || typeof keys !== "object") return out;
+  for (const [name, acc] of Object.entries(keys)) {
+    if (!/^[a-z-]{1,32}$/.test(name)) continue;
+    if (acc === null || (typeof acc === "string" && ACCELERATOR.test(acc))) out[name] = acc;
+  }
+  return out;
+}
+
 function menuTemplate(opts) {
   const { state, packaged, platform, action, openExternal } = opts;
   const appName = opts.appName || APP_NAME;
@@ -31,11 +44,15 @@ function menuTemplate(opts) {
   const selected = unlocked && !!(state && state.hasSelection);
   const sep = { type: "separator" };
 
-  const item = (label, accelerator, name, enabled) => {
+  const custom = (state && state.keys) || {};
+  const item = (label, fallback, name, enabled) => {
     const entry = { id: name, label, action: name, click: () => action(name), enabled: !!enabled };
+    const changed = Object.prototype.hasOwnProperty.call(custom, name);
+    const accelerator = changed ? custom[name] : fallback;
     if (accelerator) {
       entry.accelerator = accelerator;
-      if (!isMac && RENDERER_KEYS.has(accelerator)) entry.registerAccelerator = false;
+      // The renderer handles every custom shortcut; off macOS the menu only shows it.
+      if (!isMac && (changed || RENDERER_KEYS.has(accelerator))) entry.registerAccelerator = false;
     }
     return entry;
   };
@@ -137,4 +154,4 @@ function buildMenu(opts) {
   return Menu.buildFromTemplate(menuTemplate(opts));
 }
 
-module.exports = { buildMenu, menuTemplate, aboutOptions, RENDERER_KEYS, DOCS_URL, ISSUES_URL, APP_NAME };
+module.exports = { buildMenu, menuTemplate, menuKeys, aboutOptions, RENDERER_KEYS, DOCS_URL, ISSUES_URL, APP_NAME };

@@ -11,36 +11,9 @@ function Traffic() {
   return <div className="traffic" aria-hidden="true"><i /><i /><i /></div>;
 }
 
-export function AuthFrame({ children, footer, wide, grid = true }) {
-  return (
-    <div className="auth drag">
-      {grid && <div className="auth-grid" aria-hidden="true" />}
-      <div className={cx("auth-stack nodrag", wide && "is-wide")}>{children}</div>
-      {footer && <div className="auth-foot nodrag">{footer}</div>}
-    </div>
-  );
-}
-
 function ErrorLine({ children }) {
   if (!children) return null;
   return <A.Hint tone="danger" icon="triangle-alert">{children}</A.Hint>;
-}
-
-export function OtpInput({ length = 6, value, onChange, invalid, autoFocus }) {
-  const refs = React.useRef([]);
-  const chars = (value || "").split("");
-  const set = (i, ch) => { const next = chars.slice(); next[i] = ch; onChange(next.join("").slice(0, length)); };
-  return (
-    <div className={cx("otp", invalid && "is-invalid")} role="group" aria-label="Verification code">
-      {Array.from({ length }).map((_, i) => (
-        <input key={i} ref={(n) => (refs.current[i] = n)} inputMode="numeric" maxLength={1} aria-label={"Digit " + (i + 1)} autoFocus={autoFocus && i === 0} value={chars[i] || ""}
-          onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(-1); set(i, d); if (d && refs.current[i + 1]) refs.current[i + 1].focus(); }}
-          onKeyDown={(e) => { if (e.key === "Backspace" && !chars[i] && refs.current[i - 1]) refs.current[i - 1].focus(); if (e.key === "ArrowLeft" && refs.current[i - 1]) refs.current[i - 1].focus(); if (e.key === "ArrowRight" && refs.current[i + 1]) refs.current[i + 1].focus(); }}
-          onPaste={(e) => { const p = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, length); if (p) { e.preventDefault(); onChange(p); const n = refs.current[Math.min(p.length, length - 1)]; n && n.focus(); } }}
-        />
-      ))}
-    </div>
-  );
 }
 
 function RulesList({ value }) {
@@ -74,17 +47,16 @@ export const tildify = (p) => String(p || "").replace(/^\/Users\/[^/]+|^\/home\/
 export function Welcome({ onCreate, onOpen, onAccount, onBack }) {
   const status = useStore((s) => s.status) || {};
   return (
-    <AuthFrame footer={<><span /><a href={LINKS.docs} target="_blank" rel="noreferrer">Documentation</a></>}>
-      <A.Mark tile size={64} className="auth-mark" />
-      <h1 className="display auth-title">Welcome to APM</h1>
-      <p className="auth-sub">{U.os("One encrypted vault for every secret you have. It lives on this Mac, and only you can open it.")}</p>
+    <A.AuthFrame footer={<A.AuthLink size="sm" href={LINKS.docs} target="_blank" rel="noreferrer">Documentation</A.AuthLink>}>
+      <A.AuthHead mark title="Welcome to APM" description={U.os("One encrypted vault for every secret you have. It lives on this Mac, and only you can open it.")}>
       <div className="welcome-choices">
         <A.ChoiceTile variant="list" arrow icon="plus" title="Create a new vault" description="Set a master password and pick how hard the key is to crack." onClick={onCreate} />
         <A.ChoiceTile variant="list" arrow icon="folder-open" title="Open an existing vault" description={U.os("Choose a vault.dat made by pm or another Mac.")} onClick={onOpen} />
         {onAccount && <A.ChoiceTile variant="list" arrow icon="cloud" title="Sign in to your APM account" description="Get your vault from a device that already syncs." onClick={onAccount} />}
       </div>
-      {onBack && <button type="button" className="auth-link" onClick={onBack}><A.Icon name="arrow-left" size={14} />Back to {onBack.label || "your vault"}</button>}
-    </AuthFrame>
+      {onBack && <A.AuthLink icon="arrow-left" className="welcome-back" onClick={onBack}>Back to {onBack.label || "your vault"}</A.AuthLink>}
+      </A.AuthHead>
+    </A.AuthFrame>
   );
 }
 
@@ -109,27 +81,19 @@ export function OpenVault({ onCancel }) {
     try { const p = await window.apm.app.defaultVaultPath(); await window.apm.app.setVaultPath(p); await act.refreshStatus(); onCancel(); } catch (e) { setErr((e && e.message) || "Could not switch vaults."); setBusy(false); }
   };
   return (
-    <AuthFrame wide>
-      <div className="rec-head">
-        <span className="rec-icon"><A.Icon name="folder-open" size={20} /></span>
-        <h1 className="title-1">Open a vault</h1>
-        <p className="auth-sub">APM works on one vault.dat at a time. pm uses the same file when you point it there with APM_VAULT_PATH or --vault.</p>
-      </div>
-      <div className="rec-card">
+    <A.AuthFrame wide>
+      <A.AuthHead icon="folder-open" title="Open a vault" description="APM works on one vault.dat at a time. pm uses the same file when you point it there with APM_VAULT_PATH or --vault." />
+      <A.AuthCard footerStart={<A.Button variant="ghost" icon="arrow-left" onClick={onCancel} disabled={busy}>Back</A.Button>} footer={<>
+        <A.Button variant="ghost" onClick={useDefault} disabled={busy}>Use the default location</A.Button>
+        <A.Button variant="primary" icon="folder-open" loading={busy} onClick={pick}>Choose vault file</A.Button>
+      </>}>
         <A.KeyValueList>
           <A.KeyValue label="Current file" mono>{tildify(status.path) || "none"}</A.KeyValue>
           <A.KeyValue label="State">{status.exists ? "Vault found" : "No vault at this path yet"}</A.KeyValue>
         </A.KeyValueList>
         <ErrorLine>{err}</ErrorLine>
-        <div className="rec-foot">
-          <A.Button variant="ghost" icon="arrow-left" onClick={onCancel} disabled={busy}>Back</A.Button>
-          <div className="rec-foot-end">
-            <A.Button variant="ghost" onClick={useDefault} disabled={busy}>Use the default location</A.Button>
-            <A.Button variant="primary" icon="folder-open" loading={busy} onClick={pick}>Choose vault file</A.Button>
-          </div>
-        </div>
-      </div>
-    </AuthFrame>
+      </A.AuthCard>
+    </A.AuthFrame>
   );
 }
 
@@ -218,9 +182,9 @@ export function Setup({ onCancel }) {
       </A.ChoiceGroup>
       {profile === "custom" && (
         <div className="custom-profile">
-          <div className="slider-row"><label htmlFor="cp-mem">Memory</label><A.Slider id="cp-mem" label="Memory" min={32} max={1024} step={32} value={custom.memory} onChange={(v) => setCustom({ ...custom, memory: v })} /><span className="mono">{custom.memory} MiB</span></div>
-          <div className="slider-row"><label htmlFor="cp-time">Time cost</label><A.Slider id="cp-time" label="Time" min={1} max={10} value={custom.time} onChange={(v) => setCustom({ ...custom, time: v })} /><span className="mono">t={custom.time}</span></div>
-          <div className="slider-row"><label htmlFor="cp-thr">Threads</label><A.Slider id="cp-thr" label="Threads" min={1} max={16} value={custom.threads} onChange={(v) => setCustom({ ...custom, threads: v })} /><span className="mono">p={custom.threads}</span></div>
+          <A.Slider id="cp-mem" title="Memory" label="Memory" min={32} max={1024} step={32} value={custom.memory} onChange={(v) => setCustom({ ...custom, memory: v })} readout={(v) => v + " MiB"} />
+          <A.Slider id="cp-time" title="Time cost" label="Time" min={1} max={10} value={custom.time} onChange={(v) => setCustom({ ...custom, time: v })} readout={(v) => "t=" + v} />
+          <A.Slider id="cp-thr" title="Threads" label="Threads" min={1} max={16} value={custom.threads} onChange={(v) => setCustom({ ...custom, threads: v })} readout={(v) => "p=" + v} />
           <div className="grid-2">
             <A.Select label="Salt length" value={String(custom.salt)} onChange={(v) => setCustom({ ...custom, salt: Number(v) })} options={["16", "24", "32", "64"].map((x) => ({ value: x, label: x + " bytes" }))} />
             <A.Select label="Nonce length" value={String(custom.nonce)} onChange={(v) => setCustom({ ...custom, nonce: Number(v) })} options={["12", "24"].map((x) => ({ value: x, label: x + " bytes" }))} />
@@ -235,15 +199,15 @@ export function Setup({ onCancel }) {
     </div>,
     <div className="stack-20" key="spaces">
       <p className="help-lg">Spaces keep work and personal secrets apart. Every vault has a Default space; add as many as you like. You can rename or remove them later.</p>
-      <div className="space-chips">
-        <span className="space-chip is-fixed"><A.Icon name="layers" size={13} />Default</span>
-        {spaces.map((s) => <span className="space-chip" key={s}>{s}<button type="button" aria-label={"Remove " + s} onClick={() => setSpaces(spaces.filter((x) => x !== s))}><A.Icon name="x" size={12} /></button></span>)}
+      <div className="chips">
+        <A.Tag fixed icon="layers">Default</A.Tag>
+        {spaces.map((s) => <A.Tag key={s} onRemove={() => setSpaces(spaces.filter((x) => x !== s))}>{s}</A.Tag>)}
       </div>
       <div className="inline-add">
         <A.Input placeholder="Add a space, like Family or Homelab" value={spaceInput} onChange={(e) => setSpaceInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSpace(); } }} />
         <A.Button onClick={addSpace} disabled={!spaceInput.trim()}>Add</A.Button>
       </div>
-      <div className="suggest-row">{["Family", "Homelab", "Clients", "Finance"].filter((s) => !spaces.includes(s)).map((s) => <button type="button" key={s} className="suggest" onClick={() => setSpaces(spaces.concat([s]))}><A.Icon name="plus" size={12} />{s}</button>)}</div>
+      <div className="chips">{["Family", "Homelab", "Clients", "Finance"].filter((s) => !spaces.includes(s)).map((s) => <A.Tag key={s} onAdd={() => setSpaces(spaces.concat([s]))}>{s}</A.Tag>)}</div>
     </div>,
     <div className="stack-20" key="unlock">
       <A.FieldGroup>
@@ -270,7 +234,7 @@ export function Setup({ onCancel }) {
           <A.KeyValue label="Lock">{"After " + inactivity + " min idle, " + (Number(timeout) >= 60 ? Number(timeout) / 60 + " h" : timeout + " min") + " max"}</A.KeyValue>
         </A.KeyValueList>
       </A.FieldGroup>
-      {(creating || created) && <div className="derive"><div className="derive-row"><b>{created ? "Vault created" : "Deriving your key"}</b><span className="mono-small">{describe(P)}</span></div><A.Progress value={progress * 100} /></div>}
+      {(creating || created) && <A.KeyDerivation framed title={created ? "Vault created" : "Deriving your key"} detail={describe(P)} value={progress * 100} />}
       {!creating && !created && <p className="help">Recovery comes next. It is optional.</p>}
     </div>,
     <div className="stack-20" key="rec">
@@ -284,7 +248,7 @@ export function Setup({ onCancel }) {
           {sent && !verified && (
             <div className="stack-12">
               <div className="mail-preview"><A.Icon name="mail" size={14} /><span>APM sent a 6-digit code to {email}. It expires in 15 minutes.</span></div>
-              <OtpInput value={code} onChange={verify} invalid={!!err && code.length === 6} autoFocus />
+              <A.OtpInput value={code} onChange={verify} invalid={!!err && code.length === 6} autoFocus />
             </div>
           )}
           {verified && <A.Button variant="primary" icon="key-round" loading={busy} onClick={makeKey}>Create recovery key</A.Button>}
@@ -293,7 +257,7 @@ export function Setup({ onCancel }) {
         <div className="stack-16">
           <A.Callout tone="success" title="Email verified">{email}</A.Callout>
           <div className="reckey">
-            <div className="reckey-label">Your recovery key</div>
+            <A.Overline>Your recovery key</A.Overline>
             <div className="reckey-value">{recKey}</div>
             <div className="reckey-actions">
               <A.Button size="sm" icon="copy" onClick={() => act.copyValue(recKey, 60)}>Copy</A.Button>
@@ -316,65 +280,37 @@ export function Setup({ onCancel }) {
     ["Set up recovery", "A way back in if you ever forget your master password."]
   ];
 
+  const steps = SETUP_STEPS.map((s, i) => ({ value: s, label: s, optional: i === 5 && !finished, disabled: creating || (created && i <= 4) }));
   if (finished) {
     return (
-      <div className="setup">
+      <>
         <Traffic />
-        <aside className="setup-rail drag">
-          <div className="setup-brand nodrag"><A.Mark tile size={28} /><span>APM</span></div>
-          <ol className="setup-steps nodrag">{SETUP_STEPS.map((s) => <li key={s} className="is-done"><button type="button" disabled><span className="setup-dot"><A.Icon name="check" size={11} strokeWidth={3} /></span>{s}</button></li>)}</ol>
-        </aside>
-        <main className="setup-main">
-          <div className="setup-body setup-done" key="done">
-            <span className="done-badge"><A.Icon name="check" size={24} strokeWidth={2.5} /></span>
-            <h1 className="setup-title">Your vault is ready</h1>
-            <p className="setup-desc">Encrypted with {describe(P)} and {chosenCipher}. Here is what most people do next.</p>
-            <div className="next-grid">
-              <A.ChoiceTile variant="list" arrow icon="download" title="Import passwords" description="From a CSV, JSON or otpauth export." onClick={() => { act.enter(); setTimeout(() => window.dispatchEvent(new CustomEvent("apm:open", { detail: { name: "import" } })), 50); }} />
+        <A.Wizard steps={steps} complete title="Your vault is ready" description={"Encrypted with " + describe(P) + " and " + chosenCipher + ". Here is what most people do next."}>
+          <div className="next-grid">
+            <A.ChoiceTile variant="list" arrow icon="download" title="Import passwords" description="From a CSV, JSON or otpauth export." onClick={() => { act.enter(); setTimeout(() => window.dispatchEvent(new CustomEvent("apm:open", { detail: { name: "import" } })), 50); }} />
               <A.ChoiceTile variant="list" arrow icon="plus" title="Add your first item" description="A login, a card, an SSH key, anything." onClick={() => { act.enter(); setTimeout(() => window.dispatchEvent(new CustomEvent("apm:open", { detail: { name: "new" } })), 50); }} />
               <A.ChoiceTile variant="list" arrow icon="puzzle" title="Connect the browser extension" description="Fill logins, codes and passkeys in Chrome, Arc or Brave." onClick={() => { act.enter(); setTimeout(() => window.dispatchEvent(new CustomEvent("apm:go", { detail: { view: "settings", section: "passkeys" } })), 50); }} />
             </div>
-            <A.Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => act.enter()}>Open vault</A.Button>
-          </div>
-        </main>
-      </div>
+          <A.Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => act.enter()}>Open vault</A.Button>
+        </A.Wizard>
+      </>
     );
   }
 
   return (
-    <div className="setup">
+    <>
       <Traffic />
-      <aside className="setup-rail drag">
-        <div className="setup-brand nodrag"><A.Mark tile size={28} /><span>APM</span></div>
-        <ol className="setup-steps nodrag">
-          {SETUP_STEPS.map((s, i) => (
-            <li key={s} className={i < step ? "is-done" : i === step ? "is-current" : ""}>
-              <button type="button" disabled={i > step || creating || (created && i <= 4)} onClick={() => setStep(i)}>
-                <span className="setup-dot">{i < step ? <A.Icon name="check" size={11} strokeWidth={3} /> : i + 1}</span>{s}
-                {i === 5 && <span className="setup-opt">Optional</span>}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <p className="setup-note nodrag"><A.Icon name="hard-drive" size={13} />{U.os("Everything stays on this Mac.")}</p>
-      </aside>
-      <main className="setup-main">
-        <div className="setup-body" key={step}>
-          <div className="setup-count">Step {step + 1} of {SETUP_STEPS.length}</div>
-          <h1 className="setup-title">{titles[step][0]}</h1>
-          <p className="setup-desc">{titles[step][1]}</p>
-          <div className="setup-content">{body[step]}<ErrorLine>{err}</ErrorLine></div>
-        </div>
-        <footer className="setup-foot">
-          {created ? <span /> : <A.Button variant="ghost" onClick={() => (step === 0 ? onCancel() : setStep(step - 1))} disabled={creating}>{step === 0 ? "Cancel" : "Back"}</A.Button>}
-          <div className="setup-foot-end">
-            {step === 5 && <A.Button variant="ghost" disabled={busy} onClick={() => { setErr(null); setFinished(true); }}>Skip</A.Button>}
-            {step === 4 && !created ? <A.Button variant="primary" icon="lock" loading={creating} onClick={create}>Create vault</A.Button>
-              : <A.Button variant="primary" iconRight="arrow-right" disabled={!canNext || busy} onClick={next}>{step === 5 ? "Finish" : "Continue"}</A.Button>}
-          </div>
-        </footer>
-      </main>
-    </div>
+      <A.Wizard steps={steps} value={SETUP_STEPS[step]} onStep={(v) => setStep(SETUP_STEPS.indexOf(v))} note={U.os("Everything stays on this Mac.")}
+        title={titles[step][0]} description={titles[step][1]} bodyKey={step}
+        footerStart={created ? null : <A.Button variant="ghost" onClick={() => (step === 0 ? onCancel() : setStep(step - 1))} disabled={creating}>{step === 0 ? "Cancel" : "Back"}</A.Button>}
+        footer={<>
+          {step === 5 && <A.Button variant="ghost" disabled={busy} onClick={() => { setErr(null); setFinished(true); }}>Skip</A.Button>}
+          {step === 4 && !created ? <A.Button variant="primary" icon="lock" loading={creating} onClick={create}>Create vault</A.Button>
+            : <A.Button variant="primary" iconRight="arrow-right" disabled={!canNext || busy} onClick={next}>{step === 5 ? "Finish" : "Continue"}</A.Button>}
+        </>}>
+        {body[step]}<ErrorLine>{err}</ErrorLine>
+      </A.Wizard>
+    </>
   );
 }
 
@@ -535,42 +471,36 @@ export function Lock({ onRecover, onWelcome, theme, onTheme }) {
   const idle = session.lockedAt ? (session.lockReason === "idle" ? "Locked after a period of inactivity" : session.lockReason === "sleep" ? U.os("Locked when your Mac went to sleep") : session.lockReason === "expired" ? "Locked when the session ended" : session.lockReason === "Locked from the browser" ? "Locked from the browser" : "Locked " + U.agoLong(session.lockedAt)) : "Locked";
   const unlockMs = P.memory >= 512 ? 1500 : P.memory >= 256 ? 1100 : 750;
   return (
-    <AuthFrame footer={<>
-      <span />
-      <span className="auth-foot-end">
-        <A.Menu open={menu} onOpenChange={setMenu} align="end" side="top" width={240} trigger={<button type="button" className="auth-footlink">More options<A.Icon name="chevron-up" size={12} /></button>}
+    <A.AuthFrame footer={<>
+        <A.Menu open={menu} onOpenChange={setMenu} align="end" side="top" width={240} trigger={<A.AuthLink size="sm" iconRight="chevron-up">More options</A.AuthLink>}
           items={[{ label: "Unlock read-only for 15 minutes", icon: "eye", checked: ro, onSelect: () => setRo(!ro) }, { label: "Forgot master password", icon: "life-buoy", onSelect: onRecover }, { separator: true }, { label: "Open another vault", icon: "folder-open", onSelect: onWelcome }]} />
         <A.IconButton icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Light theme" : "Dark theme"} tipSide="top" onClick={onTheme} />
-      </span>
     </>}>
-      <div className={cx("lock-mark-wrap", phase === "open" && "is-open")}><A.Mark tile size={64} className="auth-mark" /></div>
-      <div className={cx("lock-body", phase === "open" && "is-open")}>
-        <h1 className="display auth-title">Unlock your vault</h1>
-        <button type="button" className="lock-vault" title={info.path + " · click to open another vault"} onClick={onWelcome}><span className="dot" aria-hidden="true" /><span>{info.name}{info.count != null ? " · " + U.n(info.count, "item") : ""}</span></button>
+      <A.AuthHead mark halo open={phase === "open"} title="Unlock your vault">
+        <A.AuthLink dot className="lock-vault" title={info.path + " · click to open another vault"} onClick={onWelcome}>{info.name}{info.count != null ? " · " + U.n(info.count, "item") : ""}</A.AuthLink>
         <div className="lock-form">
           {needsRecovery ? <A.Callout tone="warning" title="Recovery needed" action={<A.Button size="sm" variant="primary" icon="life-buoy" onClick={onRecover}>Recover vault</A.Button>}>{needsRecovery}</A.Callout>
             : <A.PasswordInput value={pw} onChange={(v) => { setPw(v); if (error && !wait) setError(null); }} onSubmit={submit} error={error} busy={phase === "deriving" || phase === "open"} disabled={wait > 0} autoFocus shakeKey={shake} />}
           {info.touchId && <>
-            <div className="lock-or">or</div>
-            <A.Button ref={touchBtn} variant="secondary" size="lg" block icon="fingerprint" className={cx("lock-touch", phase === "touch" && "is-scanning", glyph && "has-glyph")} onClick={() => touch(false)} disabled={phase === "deriving" || phase === "open" || wait > 0 || !!needsRecovery}>{phase === "touch" ? "Touch the sensor" : U.os("Unlock with Touch ID")}</A.Button>
+            <A.Divider>or</A.Divider>
+            <A.TouchIdButton ref={touchBtn} scanning={phase === "touch"} glyph={glyph} onClick={() => touch(false)} disabled={phase === "deriving" || phase === "open" || wait > 0 || !!needsRecovery}>{phase === "touch" ? "Touch the sensor" : U.os("Unlock with Touch ID")}</A.TouchIdButton>
           </>}
         </div>
         {phase === "deriving" || phase === "open" ? (
-          <div className="derive"><div className="derive-row"><b>Deriving key</b><span className="mono-small">{describe(P)}</span></div><div className="lock-bar"><i style={{ animationDuration: unlockMs + "ms" }} /></div></div>
+          <A.KeyDerivation className="lock-derive" title="Deriving key" detail={describe(P)} duration={unlockMs} />
         ) : wait > 0 ? (
-          <div className="lock-idle is-warning"><A.Icon name="clock" size={13} /><span aria-hidden="true">Try again in {clock(wait)}</span></div>
+          <A.Hint tone="warning" icon="clock" className="lock-status"><span aria-hidden="true">Try again in {clock(wait)}</span></A.Hint>
         ) : (
           !ro && (info.account || (status && status.cloudEmail)) ? (
-            <div className="lock-idle lock-account" title={(info.account && info.account.name ? info.account.name + " · " : "") + ((info.account && info.account.email) || (status && status.cloudEmail) || "")}>
-              <A.Avatar name={(info.account && (info.account.name || info.account.email)) || (status && status.cloudEmail) || ""} src={info.account && info.account.image} size={16} />
-              <span>Signed in as {(info.account && info.account.email) || (status && status.cloudEmail)}</span>
-            </div>
-          ) : <div className="lock-idle"><A.Icon name="clock" size={13} />{ro ? "Will open read-only for 15 minutes" : idle}</div>
+            <A.Hint className="lock-status lock-account" icon={<A.Avatar name={(info.account && (info.account.name || info.account.email)) || (status && status.cloudEmail) || ""} src={info.account && info.account.image} size={16} />}>
+              <span title={(info.account && info.account.name ? info.account.name + " · " : "") + ((info.account && info.account.email) || (status && status.cloudEmail) || "")}>Signed in as {(info.account && info.account.email) || (status && status.cloudEmail)}</span>
+            </A.Hint>
+          ) : <A.Hint icon="clock" className="lock-status">{ro ? "Will open read-only for 15 minutes" : idle}</A.Hint>
         )}
-        {failures >= 3 && !needsRecovery && phase !== "open" && <p className="lock-hint">Each wait gets longer after more wrong passwords. <A.Button variant="link" onClick={onRecover}>Forgot your password?</A.Button></p>}
+        {failures >= 3 && !needsRecovery && phase !== "open" && <A.Hint className="lock-hint">Each wait gets longer after more wrong passwords. <A.Button variant="link" onClick={onRecover}>Forgot your password?</A.Button></A.Hint>}
         <span className="apm-sr" role="status" aria-live="polite">{said}</span>
-      </div>
-    </AuthFrame>
+      </A.AuthHead>
+    </A.AuthFrame>
   );
 }
 
@@ -596,9 +526,9 @@ export function Recovery({ onDone, onCancel }) {
   const [done, setDone] = React.useState(false);
   if (!hasKeyPath && !r.quorum) {
     return (
-      <AuthFrame>
+      <A.AuthFrame>
         <A.EmptyState icon="life-buoy" title="Recovery is not set up for this vault" action={<A.Button onClick={onCancel} icon="arrow-left">Back to unlock</A.Button>}>Without a recovery email and key, or trustee shares, APM has no way to open the vault. Try your master password again.</A.EmptyState>
-      </AuthFrame>
+      </A.AuthFrame>
     );
   }
   const fail = (res) => { setBusy(false); setErr(res.error); };
@@ -629,19 +559,18 @@ export function Recovery({ onDone, onCancel }) {
   const steps = mode === "key" ? ["Email", "Code", "Recovery key", "Second factor", "New password"] : ["Trustee shares", "New password"];
   const idx = mode === "key" ? step : step === 4 ? 1 : 0;
   return (
-    <AuthFrame wide>
-      <div className="rec-head">
-        <span className="rec-icon"><A.Icon name="life-buoy" size={20} /></span>
-        <h1 className="title-1">{done ? "You are back in" : "Recover your vault"}</h1>
-        <p className="auth-sub">{done ? U.os("Your master password has been reset. Update Touch ID in Settings, Security if you use it.") : mode === "key" ? "Prove it is you with your recovery email, recovery key and a second factor." : "Combine " + r.quorum.threshold + " of your " + r.quorum.shares + " trustee shares."}</p>
-      </div>
+    <A.AuthFrame wide>
+      <A.AuthHead icon="life-buoy" title={done ? "You are back in" : "Recover your vault"} description={done ? U.os("Your master password has been reset. Update Touch ID in Settings, Security if you use it.") : mode === "key" ? "Prove it is you with your recovery email, recovery key and a second factor." : "Combine " + r.quorum.threshold + " of your " + r.quorum.shares + " trustee shares."} />
       {!done && <A.Stepper layout="spread" items={steps} value={steps[idx]} />}
       {done ? (
         <A.Button variant="primary" size="lg" iconRight="arrow-right" onClick={() => { act.enter(); onDone(); }}>Open vault</A.Button>
       ) : (
-        <div className="rec-card">
+        <A.AuthCard footerStart={<A.Button variant="ghost" icon="arrow-left" onClick={onCancel} disabled={busy}>Back to unlock</A.Button>} footer={<>
+          {step === 0 && r.quorum && hasKeyPath && <A.Button variant="ghost" onClick={() => { setMode(mode === "key" ? "quorum" : "key"); setErr(null); }}>{mode === "key" ? "Use trustee shares" : "Use recovery key"}</A.Button>}
+          <A.Button variant="primary" iconRight={step === 4 ? undefined : "arrow-right"} loading={busy} onClick={next}>{step === 4 ? "Reset password" : mode === "key" && step === 0 ? "Send code" : "Continue"}</A.Button>
+        </>}>
           {mode === "key" && step === 0 && <A.Input label="Recovery email" type="email" icon="mail" value={email} onChange={(e) => { setEmail(e.target.value); setErr(null); }} placeholder="you@example.com" autoFocus hint={r.email ? "Hint: " + r.email + ". APM sends a 6-digit code there." : "APM sends a 6-digit code there."} />}
-          {mode === "key" && step === 1 && <div className="stack-12"><div className="mail-preview"><A.Icon name="mail" size={14} /><span>Code sent to {email}. It expires in 15 minutes.</span></div><OtpInput value={code} onChange={setCode} autoFocus invalid={!!err} /></div>}
+          {mode === "key" && step === 1 && <div className="stack-12"><div className="mail-preview"><A.Icon name="mail" size={14} /><span>Code sent to {email}. It expires in 15 minutes.</span></div><A.OtpInput value={code} onChange={setCode} autoFocus invalid={!!err} /></div>}
           {mode === "key" && step === 2 && <A.Input label="Recovery key" icon="key-round" value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX-XXXX" autoFocus spellCheck={false} className="mono-input" />}
           {mode === "key" && step === 3 && (
             <div className="stack-16">
@@ -666,15 +595,8 @@ export function Recovery({ onDone, onCancel }) {
           )}
           {step === 4 && <NewPasswordFields value={pw} confirm={pw2} onValue={setPw} onConfirm={setPw2} autoFocus />}
           <ErrorLine>{err}</ErrorLine>
-          <div className="rec-foot">
-            <A.Button variant="ghost" icon="arrow-left" onClick={onCancel} disabled={busy}>Back to unlock</A.Button>
-            <div className="rec-foot-end">
-              {step === 0 && r.quorum && hasKeyPath && <A.Button variant="ghost" onClick={() => { setMode(mode === "key" ? "quorum" : "key"); setErr(null); }}>{mode === "key" ? "Use trustee shares" : "Use recovery key"}</A.Button>}
-              <A.Button variant="primary" iconRight={step === 4 ? undefined : "arrow-right"} loading={busy} onClick={next}>{step === 4 ? "Reset password" : mode === "key" && step === 0 ? "Send code" : "Continue"}</A.Button>
-            </div>
-          </div>
-        </div>
+        </A.AuthCard>
       )}
-    </AuthFrame>
+    </A.AuthFrame>
   );
 }

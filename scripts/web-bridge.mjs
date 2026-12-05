@@ -160,7 +160,7 @@ const NATIVE = {
     return true;
   },
   "app.quit": () => true,
-  "menu.setState": (s) => { state.menu = { locked: !!(s && s.locked), hasSelection: !!(s && s.hasSelection) }; return true; }
+  "menu.setState": (s) => { state.menu = { locked: !!(s && s.locked), hasSelection: !!(s && s.hasSelection), keys: (s && s.keys) || {} }; return true; }
 };
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".map": "application/json" };

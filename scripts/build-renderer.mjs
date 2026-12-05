@@ -66,7 +66,6 @@ function copyAssets() {
   copyDir(path.join(ds, "fonts"), path.join(dist, "fonts"), (n) => /\.woff2?$/.test(n));
   copy(path.join(src, "vendor", "react.production.min.js"), path.join(dist, "react.js"));
   copy(path.join(src, "vendor", "react-dom.production.min.js"), path.join(dist, "react-dom.js"));
-  copyDir(path.join(src, "sounds"), path.join(dist, "sounds"), (n) => /\.(mp3|wav|ogg)$/.test(n));
   copy(path.join(src, "index.html"), path.join(dist, "index.html"));
   copy(path.join(src, "web-shim.js"), path.join(dist, "web-shim.js"));
   copy(path.join(src, "approval.html"), path.join(dist, "approval.html"));
@@ -107,7 +106,7 @@ async function watchMode() {
       }
     }, 120);
   };
-  for (const dir of ["css", "sounds", "vendor"]) {
+  for (const dir of ["css", "vendor"]) {
     const p = path.join(src, dir);
     if (fs.existsSync(p)) fs.watch(p, { recursive: true }, refresh);
   }

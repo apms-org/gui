@@ -4,8 +4,8 @@ import { useStore, A as act } from "../lib/store.js";
 import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { PROFILES, CIPHERS, describe } from "../lib/profiles.js";
-import { activePolicy } from "../lib/types.js";
 import { NewPasswordFields, passwordOk } from "../screens/auth.jsx";
+import { Cli } from "../ui/kit.jsx";
 import { Card, Head, lockMinutes, lockSummary } from "./common.jsx";
 
 const cx = U.cx;
@@ -44,51 +44,52 @@ export function Security() {
     if (!v) { ui.open("confirm", { title: U.os("Turn off Touch ID?"), description: U.os("The Keychain entry that holds your master password is deleted. pm and the app both ask for the password again.") + " " + noticeText(m), icon: "fingerprint", confirm: "Turn off", onConfirm: async () => { const r = await act.touchIdSet(false); if (r.ok) ui.toast({ title: U.os("Touch ID removed"), description: withNotice(U.os("The Keychain entry was deleted."), r.notice), icon: "fingerprint" }); else ui.toast({ title: r.error, tone: "danger" }); } }); return; }
     ui.open("touchid-setup");
   };
+  const changed = lastPw ? "Last changed " + U.agoLong(lastPw.ts) + "." : m.created ? "Not changed since the vault was created " + U.date(m.created) + "." : "Change it any time. Recovery methods keep working.";
   return (
     <>
       <Head title="Security" description="How the vault is unlocked, when it locks and how it is encrypted." />
-      <Card title="Master password" description="The only key to this vault. APM cannot see it or reset it without a recovery method."
-        footNote={lastPw ? "Last changed " + U.agoLong(lastPw.ts) : m.created ? "Not changed since the vault was created " + U.date(m.created) : "Change it any time. Recovery methods keep working."}
-        cli="pm auth change" footer={<A.Button size="sm" icon="key-round" onClick={() => ui.open("change-password")} disabled={disk.readonly}>Change master password</A.Button>} />
-      <Card flush cli="pm auth touchid status">
+      <Card title="Unlock" flush footNote={<Cli cmd="pm auth change" />} cli="pm auth touchid status">
+        <A.SettingRow icon="key-round" title="Master password" description={"The only key to this vault. APM cannot see it or reset it without a recovery method. " + changed}>
+          <A.Button size="sm" onClick={() => ui.open("change-password")} disabled={disk.readonly}>Change master password</A.Button>
+        </A.SettingRow>
         <A.SettingRow icon="fingerprint" title={U.os("Unlock with Touch ID")} description={tid.available ? U.os("Your master password is kept in the macOS Keychain and released only after a fingerprint check. pm uses the same entry.") : U.os("Touch ID is not available on this Mac.")}>
           <A.Switch label={U.os("Touch ID")} checked={!!(tid.configured || disk.auth.touchId)} disabled={!tid.available} onChange={touch} />
         </A.SettingRow>
+        {typeof m.lockoutAfter === "number" && <Lockout m={m} disk={disk} />}
       </Card>
-      {typeof m.lockoutAfter === "number" && <Lockout m={m} disk={disk} />}
-      <Card flush cli="pm autolock">
+      <Card title="Auto-lock and clipboard" flush cli="pm autolock">
         <A.SettingRow icon="timer" title="Auto-lock" description={lockSummary(st) + " Set it for the app, pm and the browser extension in Sessions."}>
           {!lockMinutes(st.inactivity) && !lockMinutes(st.sessionTimeout) && <A.Badge size="sm" tone="warning" icon="triangle-alert">{st.lockOnSleep ? "Only on sleep" : "Never locks"}</A.Badge>}
           <A.Button size="sm" onClick={() => ui.go({ view: "settings", section: "sessions" })}>Change</A.Button>
         </A.SettingRow>
+        <A.SettingRow icon="copy" title="Clear clipboard" description="After you copy a secret. Only clears it if it still holds what APM copied." htmlFor="clip"><A.Select id="clip" size="sm" value={String(st.clipboard)} onChange={(v) => act.settings({ clipboard: v })} options={[{ value: "10", label: "After 10 seconds" }, { value: "30", label: "After 30 seconds" }, { value: "90", label: "After 90 seconds" }, { value: "0", label: "Never" }]} /></A.SettingRow>
       </Card>
-      <Card title="Clipboard" flush>
-        <A.SettingRow title="Clear clipboard" description="After you copy a secret. Only clears it if it still holds what APM copied." htmlFor="clip"><A.Select id="clip" size="sm" value={String(st.clipboard)} onChange={(v) => act.settings({ clipboard: v })} options={[{ value: "10", label: "After 10 seconds" }, { value: "30", label: "After 30 seconds" }, { value: "90", label: "After 90 seconds" }, { value: "0", label: "Never" }]} /></A.SettingRow>
-      </Card>
-      <Card title="Encryption profile" description="How hard each guess at your master password is. Higher profiles make every guess cost more memory and time, for you and for an attacker."
-        cli={"pm profile set " + (isCustom(m) ? "custom" : m.profile)}
+      <Card title="Encryption" flush footNote={<Cli cmd={"pm profile set " + (isCustom(m) ? "custom" : m.profile)} />} cli="pm cinfo"
         footer={<A.Button size="sm" icon="sliders-horizontal" onClick={() => ui.open("profile-custom")} disabled={disk.readonly}>Custom profile…</A.Button>}>
-        <div className="choice-list">
-          {["standard", "hardened", "paranoid"].map((id) => {
-            const p = PROFILES[id];
-            return <A.ChoiceTile variant="list" key={id} selected={m.profile === id} onClick={() => choose(id)} disabled={disk.readonly} title={p.name} badge={id === "hardened" ? <A.Badge size="sm" tone="accent">Recommended</A.Badge> : null} description={p.blurb} meta={<span className="mono-small">{describe(p)} · unlock {p.unlock}</span>} />;
-          })}
-          {isCustom(m) && <A.ChoiceTile variant="list" selected onClick={() => ui.open("profile-custom")} title={P.name} badge={<A.Badge size="sm">Custom</A.Badge>} description="Your own parameters." meta={<span className="mono-small">{describe(P)} · unlock {fmtSec(estimate(P))}</span>} />}
-          {m.profile === "legacy" && <A.ChoiceTile variant="list" selected title="Legacy" badge={<A.Badge size="sm" tone="danger">Lowers Watchtower score</A.Badge>} description={PROFILES.legacy.blurb} meta={<span className="mono-small">{describe(PROFILES.legacy)}</span>} />}
+        <div className="apm-card-label">Profile</div>
+        <div className="apm-card-pad stack-12">
+          <span className="muted small">How hard each guess at your master password is. Higher profiles make every guess cost more memory and time, for you and for an attacker.</span>
+          <div className="choice-list">
+            {["standard", "hardened", "paranoid"].map((id) => {
+              const p = PROFILES[id];
+              return <A.ChoiceTile variant="list" key={id} selected={m.profile === id} onClick={() => choose(id)} disabled={disk.readonly} title={p.name} badge={id === "hardened" ? <A.Badge size="sm" tone="accent">Recommended</A.Badge> : null} description={p.blurb} meta={<span className="mono-small">{describe(p)} · unlock {p.unlock}</span>} />;
+            })}
+            {isCustom(m) && <A.ChoiceTile variant="list" selected onClick={() => ui.open("profile-custom")} title={P.name} badge={<A.Badge size="sm">Custom</A.Badge>} description="Your own parameters." meta={<span className="mono-small">{describe(P)} · unlock {fmtSec(estimate(P))}</span>} />}
+            {m.profile === "legacy" && <A.ChoiceTile variant="list" selected title="Legacy" badge={<A.Badge size="sm" tone="danger">Lowers Watchtower score</A.Badge>} description={PROFILES.legacy.blurb} meta={<span className="mono-small">{describe(PROFILES.legacy)}</span>} />}
+          </div>
+        </div>
+        <div className="apm-card-label">Cipher</div>
+        <div className="apm-card-pad stack-12">
+          <span className="muted small">Both are authenticated. Pick XChaCha20 if you move the vault between very different machines.</span>
+          <div className="cipher-grid">
+            {CIPHERS.map((c) => (
+              <A.ChoiceTile key={c.value} selected={m.cipher === c.value} disabled={disk.readonly} onClick={() => { if (m.cipher !== c.value) ui.open("reencrypt", { profile: m.profile, cipher: c.value }); }}
+                title={<span className="mono">{c.label}</span>} badge={m.cipher === c.value && <A.Badge size="sm" tone="success" dot>In use</A.Badge>} description={c.note} />
+            ))}
+          </div>
+          <span className="mono-small muted">{describe(P)} · {m.cipher} · {P.nonce}-byte nonce · {P.salt}-byte salt</span>
         </div>
       </Card>
-      <Card title="Cipher" cli="pm cinfo" description="Both are authenticated. Pick XChaCha20 if you move the vault between very different machines."
-        footNote={<span className="mono-small">{describe(P)} · {m.cipher} · {P.nonce}-byte nonce · {P.salt}-byte salt</span>}>
-        <div className="cipher-grid">
-          {CIPHERS.map((c) => (
-            <button key={c.value} type="button" className={cx("cipher", m.cipher === c.value && "is-on")} aria-pressed={m.cipher === c.value ? "true" : "false"} disabled={disk.readonly} onClick={() => { if (m.cipher !== c.value) ui.open("reencrypt", { profile: m.profile, cipher: c.value }); }}>
-              <span className="cipher-top"><b className="mono">{c.label}</b>{m.cipher === c.value && <A.Badge size="sm" tone="success" dot>In use</A.Badge>}</span>
-              <span>{c.note}</span>
-            </button>
-          ))}
-        </div>
-      </Card>
-      {!U.mobile && <Policies />}
     </>
   );
 }
@@ -108,43 +109,9 @@ function Lockout({ m, disk }) {
     ui.open("confirm", { title: "Require recovery after " + next + " wrong passwords?", description: "After " + next + " wrong master passwords in a row, from pm or this app, the vault opens only with your recovery key or trustees. Waits between tries still apply before that. " + noticeText(m), icon: "life-buoy", tone: "warning", confirm: "Turn on", onConfirm: () => act.meta({ lockoutAfter: next }) });
   };
   return (
-    <Card flush>
-      <A.SettingRow icon="life-buoy" title="Require recovery after wrong passwords" htmlFor="lockout" description={!ready && !n ? "Set up a recovery key or trustee shares first. Until then, wrong passwords only make you wait." : n && !ready ? "On, but there is no recovery key or trustee shares, so nothing could open the vault after " + n + " wrong passwords. Turn it off." : n ? "On. After " + n + " wrong passwords in a row, the vault opens only with recovery." : "Off. Wrong passwords only make the next try wait, up to an hour."}>
-        <A.Select id="lockout" size="sm" value={String(n)} disabled={disk.readonly || (!ready && !n)} onChange={set} options={[{ value: "0", label: "Off" }, { value: "5", label: "After 5" }, { value: "10", label: "After 10" }, { value: "20", label: "After 20" }].concat(n && ![5, 10, 20].includes(n) ? [{ value: String(n), label: "After " + n }] : [])} />
-      </A.SettingRow>
-    </Card>
-  );
-}
-
-function Policies() {
-  const disk = useStore((s) => s.disk);
-  const cur = activePolicy(disk);
-  const [open, setOpen] = React.useState(null);
-  return (
-    <Card title="Password policy" description="Rules checked when you add or change a login. Loaded from YAML files in the policies folder next to pm." flush cli={cur ? "pm policy load " + cur.name : "pm policy list"}
-      footNote={cur ? <A.Status tone="accent">Enforcing “{cur.name}”</A.Status> : "No policy. Any password is accepted, and Watchtower still flags weak ones."}
-      footer={cur ? <A.Button size="sm" variant="ghost" onClick={async () => { const r = await act.policy(null); if (r.ok) ui.toast({ title: "Policy cleared", tone: "neutral" }); }}>Clear policy</A.Button> : null}>
-      {disk.policies.length === 0 && <div className="apm-card-empty">No policy files found. Add YAML files to the policies folder, then reopen Settings.</div>}
-      {disk.policies.map((p) => {
-        const on = cur && cur.name === p.name;
-        return (
-          <div key={p.name} className={cx("policy", on && "is-on")}>
-            <button type="button" className="policy-row" onClick={() => setOpen(open === p.name ? null : p.name)} aria-expanded={open === p.name ? "true" : "false"}>
-              <A.Icon name="scroll-text" size={16} />
-              <span className="policy-name"><b className="mono">{p.name}</b><span className="muted small">{p.min_length || 0}+ characters{p.rotate_every_days ? " · rotate every " + p.rotate_every_days + " days" : ""}</span></span>
-              <span className="grow" />
-              {on ? <A.Badge size="sm" tone="accent" dot>Active</A.Badge> : <A.Button size="sm" onClick={async (e) => { e.stopPropagation(); const r = await act.policy(p.name); if (r.ok) ui.toast({ title: "Enforcing “" + p.name + "”" }); }}>Use</A.Button>}
-              <A.Icon name={open === p.name ? "chevron-up" : "chevron-down"} size={14} className="muted" />
-            </button>
-            {open === p.name && (
-              <div className="policy-rules">
-                {[["Minimum length", (p.min_length || 0) + " characters"], ["Uppercase letter", p.require_uppercase ? "Required" : "Optional"], ["Number", p.require_numbers ? "Required" : "Optional"], ["Symbol", p.require_symbols ? "Required" : "Optional"], ["Rotation", p.rotate_every_days ? "Every " + p.rotate_every_days + " days" : "Not required"]].map(([k, v]) => <A.KeyValue key={k} label={k}>{v}</A.KeyValue>)}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </Card>
+    <A.SettingRow icon="life-buoy" title="Require recovery after wrong passwords" htmlFor="lockout" description={!ready && !n ? "Set up a recovery key or trustee shares first. Until then, wrong passwords only make you wait." : n && !ready ? "On, but there is no recovery key or trustee shares, so nothing could open the vault after " + n + " wrong passwords. Turn it off." : n ? "On. After " + n + " wrong passwords in a row, the vault opens only with recovery." : "Off. Wrong passwords only make the next try wait, up to an hour."}>
+      <A.Select id="lockout" size="sm" value={String(n)} disabled={disk.readonly || (!ready && !n)} onChange={set} options={[{ value: "0", label: "Off" }, { value: "5", label: "After 5" }, { value: "10", label: "After 10" }, { value: "20", label: "After 20" }].concat(n && ![5, 10, 20].includes(n) ? [{ value: String(n), label: "After " + n }] : [])} />
+    </A.SettingRow>
   );
 }
 
@@ -218,21 +185,21 @@ function ReencryptDialog({ profile, cipher, custom, onClose }) {
     if (!r.ok) { setPhase("ask"); setErr(r.error); return; }
     setPhase("done");
   };
-  const row = (label, a, b) => <div className="cmp-row"><span className="cmp-l">{label}</span><span className="mono-small">{a}</span><A.Icon name="arrow-right" size={12} className="muted" /><span className={cx("mono-small", a !== b && "cmp-new")}>{b}</span></div>;
+  const row = (label, a, b) => <A.TableRow><span className="cmp-l">{label}</span><span className="mono-small">{a}</span><A.Icon name="arrow-right" size={12} className="muted" /><span className={cx("mono-small", a !== b && "cmp-new")}>{b}</span></A.TableRow>;
   return (
     <A.Dialog open onClose={phase === "run" ? undefined : onClose} size="md" icon={phase === "done" ? "circle-check" : "shield"} tone={phase === "done" ? "success" : undefined}
       title={phase === "done" ? "Vault re-encrypted" : "Re-encrypt with " + (to.name || "custom") + "?"}
       description={phase === "done" ? withNotice("Unlocks now take " + fmtSec(estimate(to)) + ".", m.noticeEmail) : "Every item is decrypted and encrypted again with new parameters. Keep the app open until it finishes. " + noticeText(m)}
       footer={phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" onClick={run}>Re-encrypt vault</A.Button></> : phase === "done" ? <A.Button variant="primary" onClick={onClose}>Done</A.Button> : null}>
-      <div className="cmp">
+      <A.Table className="cmp" variant="inset">
         {row("Key derivation", from.kdf, to.kdf)}
         {row("Time cost", String(from.time), String(to.time))}
         {row("Memory", from.memory ? from.memory + " MiB" : "none", to.memory ? to.memory + " MiB" : "none")}
         {row("Threads", String(from.threads), String(to.threads))}
         {row("Cipher", m.cipher, toCipher)}
         {row("Unlock time", fmtSec(estimate(from)), fmtSec(estimate(to)))}
-      </div>
-      {phase === "run" && <div className="derive"><div className="derive-row"><b>Re-encrypting {U.n(disk.items.length, "item")}</b><span className="mono-small">{describe(to)}</span></div><div className="lock-bar"><i /></div></div>}
+      </A.Table>
+      {phase === "run" && <A.KeyDerivation title={"Re-encrypting " + U.n(disk.items.length, "item")} detail={describe(to)} />}
       {phase === "ask" && to.memory >= 512 && <A.Callout tone="warning" title="Needs 512 MiB free to unlock">Older or busy machines may take several seconds. pm on a small VPS may fail to unlock.</A.Callout>}
       {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
     </A.Dialog>
@@ -267,11 +234,7 @@ function CustomProfileDialog({ onClose }) {
 function Knob({ label, hint, min, max, step, value, onChange, fmt }) {
   const id = "k-" + label.replace(/\s/g, "");
   return (
-    <div className="knob">
-      <label htmlFor={id} className="knob-label"><b>{label}</b><span>{hint}</span></label>
-      <A.Slider id={id} label={label} min={min} max={max} step={step || 1} value={value} onChange={onChange} />
-      <span className="knob-value mono">{fmt(value)}</span>
-    </div>
+    <A.Slider id={id} title={label} description={hint} label={label} min={min} max={max} step={step || 1} value={value} onChange={onChange} readout={fmt} />
   );
 }
 

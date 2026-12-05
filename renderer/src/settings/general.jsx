@@ -2,9 +2,10 @@ import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { useStore, A as act, store } from "../lib/store.js";
 import { ui, openUrl } from "../lib/ui.js";
-import { SPACE_COLORS, SpaceDot } from "../screens/spaces.jsx";
+import { SPACE_COLORS } from "../screens/spaces.jsx";
 import { Card, Head } from "./common.jsx";
 import { NoticeHint } from "./security.jsx";
+import * as K from "../lib/keys.js";
 import LINKS from "../../../electron/links.json";
 
 const cx = U.cx;
@@ -29,7 +30,7 @@ export function General() {
         <A.Input label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={48} />
       </Card>
       <Card title="Vault file" flush cli="pm loaded">
-        <A.SettingRow title="Location" description={<span className="mono-inline path-wrap">{U.mobile ? "Inside the APM app · " + String(path || "").split("/").pop() : String(path || "").replace(/^\/Users\/[^/]+/, "~")}</span>}>{!U.mobile && <A.Button size="sm" icon="folder-open" onClick={() => window.apm.shell.showItemInFolder(path)}>Show in Finder</A.Button>}</A.SettingRow>
+        <A.SettingRow title="Location" description={<A.Code className="path-wrap">{U.mobile ? "Inside the APM app · " + String(path || "").split("/").pop() : String(path || "").replace(/^\/Users\/[^/]+/, "~")}</A.Code>}>{!U.mobile && <A.Button size="sm" icon="folder-open" onClick={() => window.apm.shell.showItemInFolder(path)}>Show in Finder</A.Button>}</A.SettingRow>
         <A.SettingRow title="Size" description={U.n(disk.items.length, "item") + ", " + U.n(disk.spaces.length, "space") + ", " + disk.trash.length + " in Trash"}><span className="mono">{status.size ? U.bytes(status.size) : "unknown"}</span></A.SettingRow>
         <A.SettingRow title="Last changed" description={m.created ? "Created " + U.date(m.created) : "Created before APM tracked it"}><span>{m.modified || status.modified ? U.agoLong(m.modified || status.modified) : "unknown"}</span></A.SettingRow>
         <A.SettingRow title="Format" description="The same file pm reads and writes"><A.Badge outline>APMVAULT v4</A.Badge></A.SettingRow>
@@ -38,7 +39,6 @@ export function General() {
         <A.SettingRow title="Open to" description="What you see after unlocking." htmlFor="open-to"><A.Select id="open-to" size="sm" value={st.openOnLaunch} onChange={(v) => act.settings({ openOnLaunch: v })} options={[{ value: "all", label: "All items" }, { value: "fav", label: "Favorites" }, { value: "last", label: "Last viewed" }, { value: "authenticator", label: "Authenticator" }]} /></A.SettingRow>
         <A.SettingRow title="Copy on click" description="Clicking a secret field copies it instead of selecting the text."><A.Switch label="Copy on click" checked={!!st.copyOnClick} onChange={(v) => act.settings({ copyOnClick: v })} /></A.SettingRow>
         <A.SettingRow title="Confirm before deleting" description="Items go to Trash either way, and stay there until you empty it."><A.Switch label="Confirm before deleting" checked={!!st.confirmDelete} onChange={(v) => act.settings({ confirmDelete: v })} /></A.SettingRow>
-        <A.SettingRow title="Sounds" description="A soft chime when the vault unlocks and locks."><A.Switch label="Sounds" checked={!!prefs.sounds} onChange={(v) => store.savePrefs({ sounds: v })} /></A.SettingRow>
       </Card>
       <Card title="Updates" cli="pm update"
         footer={<A.Button size="sm" icon="external-link" onClick={() => openUrl(LINKS.releases)}>See releases</A.Button>}>
@@ -57,7 +57,7 @@ export function SpacesSettings() {
   const rows = [{ id: "", name: "Default", color: 7, fixed: true }].concat(disk.spaces);
   return (
     <>
-      <Head title="Spaces" cli="pm space list" description="Separate groups of items inside one vault, like Work and Family. Every space shares the same master password." actions={<A.Button size="sm" variant="primary" icon="folder-plus" kbd={["⇧", "⌘", "N"]} onClick={() => ui.open("space-new")}>New space</A.Button>} />
+      <Head title="Spaces" cli="pm space list" description="Separate groups of items inside one vault, like Work and Family. Every space shares the same master password." actions={<A.Button size="sm" variant="primary" icon="folder-plus" kbd={K.kbd("space-new", store.get().prefs.keys)} onClick={() => ui.open("space-new")}>New space</A.Button>} />
       <Card flush>
         {rows.map((s) => (
           <div key={s.id || "default"} className="space-row">
@@ -77,15 +77,7 @@ export function SpacesSettings() {
 }
 
 function ColorPick({ value, onChange, disabled }) {
-  const [open, setOpen] = React.useState(false);
-  const ref = React.useRef(null);
-  React.useEffect(() => { if (!open) return; const d = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }; document.addEventListener("mousedown", d); return () => document.removeEventListener("mousedown", d); }, [open]);
-  return (
-    <span className="cpick" ref={ref}>
-      <button type="button" className="cpick-btn" disabled={disabled} aria-label="Space color" onClick={() => setOpen(!open)}><SpaceDot color={value} size={10} /></button>
-      {open && <div className="cpick-pop">{SPACE_COLORS.slice(0, 7).map((c, i) => <button key={c} type="button" className={cx("cpick-sw", value === i && "is-on")} style={{ background: c }} aria-label={"Color " + (i + 1)} onClick={() => { onChange(i); setOpen(false); }} />)}</div>}
-    </span>
-  );
+  return <A.ColorPicker popover label="Space color" colors={SPACE_COLORS.slice(0, 7)} value={value} onChange={onChange} disabled={disabled} />;
 }
 
 // Alerts the level controls. They go to the alert email while alerts are on.
@@ -117,9 +109,6 @@ export function Alerts() {
   const m = disk.meta;
   const [email, setEmail] = React.useState(m.alertEmail || "");
   const lvl = m.securityLevel || 1;
-  const leveled = (e) => m.alerts && ALERT_EVENTS.some((x) => x.actions.includes(e.action) && x.level <= lvl);
-  const always = (e) => ALWAYS_EVENTS.some((x) => x.actions.includes(e.action));
-  const recent = disk.audit.filter((e) => leveled(e) || always(e)).slice(0, 8);
   return (
     <>
       <Head title="Alerts" cli="pm auth alerts" description="Get an email when something important happens to this vault. The APM server sends the emails. Nothing is sent until you add an alert or recovery email, or sign in to an APM account." />
@@ -132,30 +121,16 @@ export function Alerts() {
         <A.Input label="Email" type="email" icon="mail" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
       </Card>
       <Card title="What to send" cli={"pm auth level " + lvl}>
-        <div className="levels">
+        <A.ChoiceGroup className="levels" label="Alert level" value={String(lvl)} onChange={(v) => act.meta({ securityLevel: Number(v) })}>
           {[[1, "Critical only", "Failed unlocks, lockouts and serious unusual activity."], [2, "Security changes", "The same as level 1. Security changes are always emailed."], [3, "Everything", "Level 1, plus every item added, changed or deleted. Noisy."]].map(([v, t, d]) => (
-            <button key={v} type="button" className={cx("level", lvl === v && "is-on")} disabled={!m.alerts} onClick={() => act.meta({ securityLevel: v })} aria-pressed={lvl === v ? "true" : "false"}>
-              <span className="level-top"><span className="level-n">Level {v}</span>{lvl === v && <A.Icon name="check" size={14} strokeWidth={2.5} />}</span>
-              <b>{t}</b><span>{d}</span>
-            </button>
+            <A.ChoiceTile key={v} value={String(v)} disabled={!m.alerts} title={t} description={d} meta={<A.Badge size="sm">Level {v}</A.Badge>} />
           ))}
-        </div>
+        </A.ChoiceGroup>
         <div className="alert-events">{ALERT_EVENTS.map((x) => <span key={x.label} className={cx("alert-ev", x.level <= lvl && m.alerts && "is-on")}><A.Icon name={x.level <= lvl && m.alerts ? "check" : "minus"} size={12} strokeWidth={2.25} />{x.label}</span>)}</div>
       </Card>
       <Card title="Always emailed" description={m.noticeEmail ? "At every level, to " + m.noticeEmail + ". That is your APM account email when you are signed in, otherwise the alert email while alerts are on, otherwise your recovery email." : null}>
         {!m.noticeEmail && <NoticeHint m={m} />}
         <div className="alert-events">{ALWAYS_EVENTS.map((x) => <span key={x.label} className={cx("alert-ev", m.noticeEmail && "is-on")}><A.Icon name={m.noticeEmail ? "check" : "minus"} size={12} strokeWidth={2.25} />{x.label}</span>)}</div>
-      </Card>
-      <Card title="Recent alertable events" flush>
-        {recent.length === 0 ? <div className="apm-card-empty">Nothing at this level yet.</div> : recent.map((e) => (
-          <div key={e.id} className="mini-event">
-            <span className={cx("mini-event-dot", /FAILED|ANOMALY|DESTROYED/.test(e.action) && "is-danger")} />
-            <span className="mono-small">{e.action}</span>
-            <span className="muted grow ellipsis">{e.details}</span>
-            <span className="muted small">{U.ago(e.ts)}</span>
-            <span className="small">{(always(e) ? m.noticeEmail : leveled(e)) ? "Emailed" : "Logged"}</span>
-          </div>
-        ))}
       </Card>
     </>
   );
@@ -175,7 +150,7 @@ export function About() {
         <A.SettingRow title="License"><span>MIT</span></A.SettingRow>
         <A.SettingRow title="Source"><A.Button size="sm" variant="ghost" iconRight="arrow-up-right" onClick={() => openUrl(LINKS.repo)}>{bare(LINKS.repo)}</A.Button></A.SettingRow>
         <A.SettingRow title="Documentation"><A.Button size="sm" variant="ghost" iconRight="arrow-up-right" onClick={() => openUrl(LINKS.docs)}>{bare(LINKS.docs)}</A.Button></A.SettingRow>
-        <A.SettingRow title="Keyboard shortcuts"><A.Button size="sm" icon="keyboard" kbd={["⌘", "/"]} onClick={() => ui.open("shortcuts")}>Show</A.Button></A.SettingRow>
+        <A.SettingRow title="Keyboard shortcuts"><A.Button size="sm" icon="keyboard" kbd={K.kbd("shortcuts", store.get().prefs.keys)} onClick={() => ui.open("shortcuts")}>Show</A.Button></A.SettingRow>
       </Card>
     </>
   );

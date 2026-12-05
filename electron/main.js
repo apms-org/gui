@@ -11,7 +11,7 @@ const { Approvals } = require("./approvals");
 const { SignInNotifier } = require("./signin-notify");
 const { CliInstaller, bundleRootFor } = require("./cli-install");
 const paths = require("./paths");
-const { buildMenu, aboutOptions, APP_NAME } = require("./menu");
+const { buildMenu, aboutOptions, menuKeys, APP_NAME } = require("./menu");
 
 const SCHEME = "app";
 const HOST = "bundle";
@@ -371,7 +371,7 @@ function registerIpc() {
 
   ipcMain.on("apm:menu-state", (_e, state) => {
     const s = state || {};
-    menuState = { locked: !!s.locked, hasSelection: !!s.hasSelection };
+    menuState = { locked: !!s.locked, hasSelection: !!s.hasSelection, keys: menuKeys(s.keys) };
     applyMenu();
   });
 }

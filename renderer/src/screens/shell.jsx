@@ -1,9 +1,10 @@
 import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { useStore, A as act, store, NEWER_VAULT } from "../lib/store.js";
-import { getType, titleOf, subOf, TYPES, primaryValue } from "../lib/types.js";
+import { getType, titleOf, subOf, TYPES, primaryValue, isSecretKind } from "../lib/types.js";
 import { ui, useUi, openUrl, usePhone, goBack } from "../lib/ui.js";
 import { wt, useWt, attention } from "../lib/watchtower.js";
+import { nativeIos, embedded } from "../lib/native-ios.js";
 import { Vault, TypeNav, visibleItems } from "./vault.jsx";
 import { SpaceSwitcher } from "./spaces.jsx";
 import { DialogHost } from "./dialogs.jsx";
@@ -15,10 +16,10 @@ import { copied } from "./fields.jsx";
 import { linkedTotp } from "./detail.jsx";
 import { iconFor, useIcons } from "../lib/icons.js";
 import { SidebarSync, SidebarSignIns } from "./sync.jsx";
+import * as K from "../lib/keys.js";
 
 const cx = U.cx;
 
-function Traffic() { return <div className="traffic" aria-hidden="true"><i /><i /><i /></div>; }
 
 function Sidebar({ theme, onTheme, phone }) {
   const disk = useStore((s) => s.disk);
@@ -38,12 +39,12 @@ function Sidebar({ theme, onTheme, phone }) {
         <div className="nodrag side-top-actions">
           <A.IconButton icon={theme === "dark" ? "sun" : "moon"} label={theme === "dark" ? "Light theme" : "Dark theme"} onClick={onTheme} />
           {phone ? <A.IconButton icon="x" label="Close menu" onClick={() => ui.drawer(false)} />
-            : <A.IconButton icon="panel-left" label="Hide sidebar" kbd={["⇧", "⌘", "B"]} onClick={() => store.savePrefs({ sidebar: false })} />}
+            : <A.IconButton icon="panel-left" label="Hide sidebar" kbd={K.kbd("toggle-sidebar", prefs.keys)} onClick={() => store.savePrefs({ sidebar: false })} />}
         </div>
       </div>
       <div className="side-scroll">
         <SpaceSwitcher />
-        <button type="button" className="side-search" onClick={() => { ui.drawer(false); ui.cmd(true); }}><A.Icon name="search" size={15} /><span>Search</span>{!phone && <A.Kbd keys={["⌘", "K"]} />}</button>
+        <button type="button" className="side-search" onClick={() => { ui.drawer(false); ui.cmd(true); }}><A.Icon name="search" size={15} /><span>Search</span>{!phone && K.kbd("search", prefs.keys) && <A.Kbd keys={K.kbd("search", prefs.keys)} />}</button>
         <nav className="side-group" aria-label="Library">
           <A.NavItem icon="layers" label="All items" count={disk.items.filter(within).length} active={r.view === "vault" && r.filter === "all"} onClick={() => pick("all")} />
           <A.NavItem icon="star" label="Favorites" count={disk.items.filter((i) => i.fav && within(i)).length} active={r.view === "vault" && r.filter === "fav"} onClick={() => pick("fav")} />
@@ -59,9 +60,9 @@ function Sidebar({ theme, onTheme, phone }) {
           : session.readonly && <div className="side-alert is-ro"><A.Icon name="eye" size={14} /><span><b>Read-only</b>{session.readonlyUntil ? " until " + new Date(session.readonlyUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}</span></div>}
         <SidebarSignIns />
         <SidebarSync onOpen={() => ui.go({ view: "settings", section: "account" })} />
-        <A.NavItem icon="trash-2" label="Trash" count={disk.trash.length} active={r.view === "vault" && r.filter === "trash"} onClick={() => pick("trash")} />
-        <A.NavItem icon="settings" label="Settings" kbd={phone ? undefined : ["⌘", ","]} active={r.view === "settings"} onClick={() => ui.go({ view: "settings", section: phone ? null : r.section })} />
-        <A.NavItem icon="lock" label="Lock vault" kbd={phone ? undefined : ["⌘", "L"]} onClick={() => { ui.drawer(false); act.lock("manual"); }} />
+        <A.NavItem icon="trash-2" label="Trash" count={disk.trash.filter(within).length} active={r.view === "vault" && r.filter === "trash"} onClick={() => pick("trash")} />
+        <A.NavItem icon="settings" label="Settings" kbd={phone ? undefined : K.kbd("settings", prefs.keys)} active={r.view === "settings"} onClick={() => ui.go({ view: "settings", section: phone ? null : r.section })} />
+        <A.NavItem icon="lock" label="Lock vault" kbd={phone ? undefined : K.kbd("lock", prefs.keys)} onClick={() => { ui.drawer(false); act.lock("manual"); }} />
       </div>
     </aside>
   );
@@ -73,13 +74,15 @@ const TABS = [
   { view: "settings", icon: "settings", label: "Settings" }
 ];
 
+function pickTab(v, view) {
+  if (v === "vault") { ui.go({ view: "vault", filter: view === "vault" ? "all" : ui.get().route.filter || "all" }); ui.select(null); return; }
+  if (v === "settings") { ui.go({ view: "settings", section: null }); return; }
+  ui.go({ view: v });
+}
+
 function TabBar({ view }) {
   const watch = attention(useWt());
-  const pick = (v) => {
-    if (v === "vault") { ui.go({ view: "vault", filter: view === "vault" ? "all" : ui.get().route.filter || "all" }); ui.select(null); return; }
-    if (v === "settings") { ui.go({ view: "settings", section: null }); return; }
-    ui.go({ view: v });
-  };
+  const pick = (v) => pickTab(v, view);
   return (
     <nav className="tabbar" aria-label="Main">
       {TABS.map((t) => (
@@ -96,33 +99,34 @@ function CommandHost({ disk, onTheme }) {
   const u = useUi();
   useIcons();
   if (!u.cmd) return null;
+  const keys = store.get().prefs.keys;
   const openItem = (i) => { ui.go({ view: "vault", filter: "all" }); ui.query(""); ui.select(i.id); };
   const items = disk.items.slice().sort((a, b) => (b.fav - a.fav) || (b.used - a.used)).map((i) => ({ id: i.id, label: titleOf(i), hint: subOf(i) || getType(i.type).label, keywords: getType(i.type).label + " " + (i.space || ""), tile: i.type === "password" ? { name: titleOf(i), src: iconFor(i) } : { icon: getType(i.type).icon, src: iconFor(i) }, onSelect: () => openItem(i) }));
   const copies = disk.items.filter((i) => getType(i.type).primary && primaryValue(i)).slice(0, 60).map((i) => ({ id: "c" + i.id, label: "Copy " + (getType(i.type).fields.find((x) => x.key === getType(i.type).primary) || {}).label.toLowerCase() + ": " + titleOf(i), icon: "copy", keywords: "copy " + titleOf(i), onSelect: () => { copied((getType(i.type).fields.find((x) => x.key === getType(i.type).primary) || {}).label || "secret", primaryValue(i), true, disk.settings.clipboard); act.used(i.id); } }));
   const nav = [
     { label: "All items", icon: "layers", onSelect: () => ui.go({ view: "vault", filter: "all" }) },
     { label: "Favorites", icon: "star", onSelect: () => ui.go({ view: "vault", filter: "fav" }) },
-    { label: "Authenticator", icon: "timer", kbd: ["⌥", "⌘", "2"], onSelect: () => ui.go({ view: "authenticator" }) },
-    { label: "Watchtower", icon: "radar", kbd: ["⌥", "⌘", "3"], onSelect: () => ui.go({ view: "watchtower", tab: "findings" }) },
+    { label: "Authenticator", icon: "timer", kbd: K.kbdAt("view", 1, keys), onSelect: () => ui.go({ view: "authenticator" }) },
+    { label: "Watchtower", icon: "radar", kbd: K.kbdAt("view", 2, keys), onSelect: () => ui.go({ view: "watchtower", tab: "findings" }) },
     { label: "Watchtower activity", icon: "activity", keywords: "unusual activity failed unlocks anomaly events", onSelect: () => ui.go({ view: "watchtower", tab: "activity" }) },
     { label: "Trust scores", icon: "gauge", keywords: "watchtower trust risk", onSelect: () => ui.go({ view: "watchtower", tab: "trust" }) },
-    { label: "History", icon: "history", kbd: ["⌥", "⌘", "4"], onSelect: () => ui.go({ view: "history" }) },
+    { label: "History", icon: "history", kbd: K.kbdAt("view", 3, keys), onSelect: () => ui.go({ view: "history" }) },
     { label: "Trash", icon: "trash-2", onSelect: () => ui.go({ view: "vault", filter: "trash" }) },
     ...TYPES.map((t) => ({ label: t.plural, icon: t.icon, keywords: "type " + t.label, onSelect: () => ui.go({ view: "vault", filter: "type:" + t.id }) }))
   ];
   const actions = [
-    { label: "New item", icon: "plus", kbd: ["⌘", "N"], onSelect: () => ui.open("new") },
+    { label: "New item", icon: "plus", kbd: K.kbd("new-item", keys), onSelect: () => ui.open("new") },
     ...TYPES.slice(0, 25).map((t) => ({ label: "New " + t.label.toLowerCase(), icon: t.icon, keywords: "add create " + t.plural, onSelect: () => ui.open("new", { type: t.id }) })),
-    { label: "Generate password", icon: "dices", kbd: ["⌘", "G"], onSelect: () => ui.open("generator") },
-    { label: "New space", icon: "folder-plus", kbd: ["⇧", "⌘", "N"], onSelect: () => ui.open("space-new") },
+    { label: "Generate password", icon: "dices", kbd: K.kbd("generator", keys), onSelect: () => ui.open("generator") },
+    { label: "New space", icon: "folder-plus", kbd: K.kbd("space-new", keys), onSelect: () => ui.open("space-new") },
     { label: "Import items", icon: "download", onSelect: () => ui.open("import") },
     { label: "Export items", icon: "file-down", onSelect: () => ui.open("export") },
-    { label: "Undo last change", icon: "undo-2", kbd: ["⌘", "Z"], onSelect: undoLast },
+    { label: "Undo last change", icon: "undo-2", kbd: K.kbd("undo", keys), onSelect: undoLast },
     { label: "Rescan with Watchtower", icon: "refresh-cw", keywords: "watchtower health check scan security", onSelect: () => { ui.go({ view: "watchtower" }); wt.rescan(); } },
     { label: "Check passwords against breaches", icon: "shield-alert", keywords: "breach pwned hibp leaked watchtower", onSelect: () => ui.go({ view: "watchtower", tab: "setup" }) },
     { label: "Switch theme", icon: "palette", onSelect: onTheme },
-    { label: "Keyboard shortcuts", icon: "keyboard", kbd: ["⌘", "/"], onSelect: () => ui.open("shortcuts") },
-    { label: "Lock vault", icon: "lock", kbd: ["⌘", "L"], onSelect: () => act.lock("manual") }
+    { label: "Keyboard shortcuts", icon: "keyboard", kbd: K.kbd("shortcuts", keys), onSelect: () => ui.open("shortcuts") },
+    { label: "Lock vault", icon: "lock", kbd: K.kbd("lock", keys), onSelect: () => act.lock("manual") }
   ];
   const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["developer", "Developer"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].filter(([id]) => !U.mobile || !["passkeys", "ai", "developer"].includes(id)).concat(U.mobile ? [["autofill", "Autofill"]] : []).map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
   return <A.CommandMenu open onClose={() => ui.cmd(false)} placeholder="Search items, actions and settings" groups={[{ label: "Items", items, limit: 8, idleLimit: 5 }, { label: "Actions", items: actions, limit: 6, idleLimit: 5 }, { label: "Copy", items: copies, limit: 5, idleLimit: 0 }, { label: "Go to", items: nav, limit: 6, idleLimit: 4 }, { label: "Settings", items: settings, limit: 5, idleLimit: 0 }]} />;
@@ -140,9 +144,9 @@ export function ToastHost() {
   const t = u.toast;
   const head = disk && disk.commits[0];
   const receipt = t && !t.action && !t.countdown && t.tone !== "neutral" && prefs.receipts !== false && head && t.tone !== "danger" && Math.abs(Math.floor(t.key) - head.ts) < 6000 ? head.id.slice(-7) : null;
-  React.useEffect(() => { if (!t || t.countdown) return; const x = setTimeout(() => ui.clearToast(t.key), t.duration || 2400); return () => clearTimeout(x); }, [t && t.key]);
-  if (!t) return null;
-  return <div className="toast-slot"><A.Toast key={t.key} title={t.title} description={t.description} tone={t.tone || "success"} icon={t.icon} countdown={t.countdown} onDone={() => { ui.clearToast(t.key); }} action={t.action ? <A.Button size="sm" variant="ghost" onClick={() => { t.action.onClick(); ui.clearToast(t.key); }}>{t.action.label}</A.Button> : receipt ? <button type="button" className="receipt" title="Open this commit in History" onClick={() => { ui.go({ view: "history" }); ui.clearToast(t.key); }}><A.Icon name="git-commit-horizontal" size={13} />{receipt}</button> : null} /></div>;
+  const action = !t ? null : t.action ? <A.Button size="sm" variant="ghost" onClick={() => { t.action.onClick(); ui.clearToast(t.key); }}>{t.action.label}</A.Button> : receipt ? <button type="button" className="receipt" title="Open this commit in History" onClick={() => { ui.go({ view: "history" }); ui.clearToast(t.key); }}><A.Icon name="git-commit-horizontal" size={13} />{receipt}</button> : null;
+  // toast-slot: the phone layout in shell.css lifts the host over the tab bar.
+  return <A.ToastHost className="toast-slot" toast={t && Object.assign({}, t, { action })} onClear={(key) => ui.clearToast(key)} />;
 }
 
 const QL_MOTION = typeof matchMedia === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -189,7 +193,7 @@ function QuickLook({ disk }) {
     if (!p || !shown || closing || shown !== origin.current || p.dataset.opened === shown) return;
     p.dataset.opened = shown;
     const from = qlFrom(p, shown);
-    p.animate(from ? [{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }] : [{ transform: "scale(.96)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: from ? 420 : 180, easing: from ? "cubic-bezier(.18,1.02,.3,1.03)" : "cubic-bezier(.2,.8,.2,1)" });
+    p.animate(from ? [{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }] : [{ transform: "scale(.96)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: from ? 420 : 180, easing: from ? "cubic-bezier(.18,1.02,.3,1.03)" : (getComputedStyle(document.documentElement).getPropertyValue("--ease-soft").trim() || "ease-out") });
     scrim.current && scrim.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
   }, [shown, closing]);
 
@@ -205,23 +209,13 @@ function QuickLook({ disk }) {
   const t = getType(it.type);
   const tot = linkedTotp(disk, it) || (it.type === "totp" ? it : null);
   return (
-    <div className={cx("ql-layer", closing && "is-closing")} onMouseDown={(e) => { if (e.target === e.currentTarget) ui.quick(null); }}>
-      <div className="ql-scrim" ref={scrim} />
-      <div className="ql-panel" ref={panel} role="dialog" aria-modal="false" aria-label={"Quick Look: " + titleOf(it)}>
-        <div className="ql-head">
-          <span className="ql-icon"><A.Icon name={t.icon} size={18} /></span>
-          <div className="ql-titles"><div className="ql-title">{titleOf(it)}</div><div className="ql-sub">{t.label + (it.space ? " · " + it.space : "")}</div></div>
-          <A.IconButton icon="x" label="Close" size="sm" tip={false} onClick={() => ui.quick(null)} />
-        </div>
-        <div className="ql-body quick">
-          {it.f.file && /^image/.test(it.f.file.mime || "") && <QuickImage id={it.id} mime={it.f.file.mime} />}
-          {it.type === "note" && <pre className="quick-note">{String(it.f.content || "").split("\n").slice(0, 18).join("\n")}</pre>}
-          {tot && <div className="quick-totp"><A.TotpCode secret={tot.f.secret.replace(/\s/g, "")} size="lg" /></div>}
-          <A.KeyValueList>{t.fields.filter((x) => x.key !== t.titleKey && it.f[x.key] && !["file", "note", "custom", "totp"].includes(x.kind)).slice(0, 6).map((x) => <A.KeyValue key={x.key} label={x.label} mono={!!x.mono}>{["password", "secret", "secretBlock", "totp", "codes"].includes(x.kind) ? "••••••••••" : Array.isArray(it.f[x.key]) ? it.f[x.key].join(", ") : String(it.f[x.key])}</A.KeyValue>)}</A.KeyValueList>
-        </div>
-        <div className="ql-foot"><span>Space or Esc to close</span><A.Button size="sm" variant="ghost" onClick={() => { const id = it.id; ui.quick(null); ui.select(id); }}>Open item</A.Button></div>
-      </div>
-    </div>
+    <A.QuickLook ref={panel} scrimRef={scrim} closing={closing} icon={t.icon} title={titleOf(it)} subtitle={t.label + (it.space ? " · " + it.space : "")} onClose={() => ui.quick(null)}
+      footer={<><span>Space or Esc to close</span><A.Button size="sm" variant="ghost" onClick={() => { const id = it.id; ui.quick(null); ui.select(id); }}>Open item</A.Button></>}>
+      {it.f.file && /^image/.test(it.f.file.mime || "") && <QuickImage id={it.id} mime={it.f.file.mime} />}
+      {it.type === "note" && <pre className="quick-note">{String(it.f.content || "").split("\n").slice(0, 18).join("\n")}</pre>}
+      {tot && <div className="quick-totp"><A.TotpCode secret={tot.f.secret.replace(/\s/g, "")} size="lg" /></div>}
+      <A.KeyValueList>{t.fields.filter((x) => x.key !== t.titleKey && it.f[x.key] && !["file", "note", "custom", "totp"].includes(x.kind)).slice(0, 6).map((x) => <A.KeyValue key={x.key} label={x.label} mono={!!x.mono}>{isSecretKind(x.kind) ? "••••••••••" : Array.isArray(it.f[x.key]) ? it.f[x.key].join(", ") : String(it.f[x.key])}</A.KeyValue>)}</A.KeyValueList>
+    </A.QuickLook>
   );
 }
 
@@ -243,7 +237,7 @@ function runMenu(action, disk, session) {
   if (action === "import") { if (!session.readonly) ui.open("import"); return; }
   if (action === "export") { ui.open("export"); return; }
   if (action === "shortcuts") { ui.open("shortcuts"); return; }
-  if (action === "find") { ui.go({ view: "vault" }); setTimeout(() => { const el = document.querySelector(".list-search input"); el && el.focus(); }, 30); return; }
+  if (action === "find") { ui.go({ view: "vault" }); setTimeout(() => { const el = document.querySelector(".list .apm-listhead-search input"); el && el.focus(); }, 30); return; }
   if (action === "toggle-sidebar") { store.savePrefs({ sidebar: !store.get().prefs.sidebar }); return; }
   if (action === "undo") { undoLast(); return; }
   if (action.startsWith("view-")) { ui.go({ view: action.slice(5), filter: "all" }); return; }
@@ -267,29 +261,31 @@ export function Shell({ theme, onTheme }) {
   React.useEffect(() => {
     const onKey = (e) => {
       act.activity();
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod) return;
-      const k = e.key.toLowerCase();
-      if (u.dialog && k !== "k") return;
-      if (k === "k") { e.preventDefault(); ui.cmd(!u.cmd); return; }
-      if (k === "l") { e.preventDefault(); act.lock("manual"); return; }
-      if (k === "n" && e.shiftKey) { e.preventDefault(); ui.open("space-new"); return; }
-      if (k === "n") { e.preventDefault(); if (!session.readonly) ui.open("new"); return; }
-      if (k === ",") { e.preventDefault(); ui.go({ view: "settings" }); return; }
-      if (k === "/") { e.preventDefault(); ui.open("shortcuts"); return; }
-      if (k === "g" && !e.shiftKey) { e.preventDefault(); ui.open("generator"); return; }
-      if (k === "b" && e.shiftKey) { e.preventDefault(); store.savePrefs({ sidebar: !prefs.sidebar }); return; }
-      if (k === "z" && !e.shiftKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); if (!session.readonly) undoLast(); return; }
-      if (e.altKey && /^[1-5]$/.test(e.code.slice(-1))) { e.preventDefault(); const v = ["vault", "authenticator", "watchtower", "history", "settings"][Number(e.code.slice(-1)) - 1]; ui.go({ view: v, filter: "all" }); return; }
+      if (!K.eventCombo(e)) return;
+      const keys = prefs.keys;
+      const is = (id) => K.matches(e, id, keys);
+      if (is("search")) { e.preventDefault(); ui.cmd(!u.cmd); return; }
+      if (u.dialog) return;
+      if (is("lock")) { e.preventDefault(); act.lock("manual"); return; }
+      if (is("space-new")) { e.preventDefault(); ui.open("space-new"); return; }
+      if (is("new-item")) { e.preventDefault(); if (!session.readonly) ui.open("new"); return; }
+      if (is("settings")) { e.preventDefault(); ui.go({ view: "settings" }); return; }
+      if (is("shortcuts")) { e.preventDefault(); ui.open("shortcuts"); return; }
+      if (is("generator")) { e.preventDefault(); ui.open("generator"); return; }
+      if (is("toggle-sidebar")) { e.preventDefault(); store.savePrefs({ sidebar: !prefs.sidebar }); return; }
+      if (is("undo") && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); if (!session.readonly) undoLast(); return; }
+      const view = K.rangeIndex(e, "view", keys);
+      if (view >= 0) { e.preventDefault(); ui.go({ view: K.command("view").values[view], filter: "all" }); return; }
       const sel = u.route.view === "vault" && u.selected && disk.items.find((i) => i.id === u.selected);
-      if (e.shiftKey && sel) {
+      if (sel) {
         const t = getType(sel.type);
-        if (k === "c") { e.preventDefault(); const v = primaryValue(sel); if (v) { copied((t.fields.find((x) => x.key === t.primary) || {}).label || "secret", v, true, disk.settings.clipboard); act.used(sel.id); } else ui.toast({ title: "Nothing to copy", tone: "neutral" }); return; }
-        if (k === "u") { e.preventDefault(); if (sel.f.username) copied("username", sel.f.username, false); else ui.toast({ title: "No username on this item", tone: "neutral" }); return; }
-        if (k === "t") { e.preventDefault(); const tt = linkedTotp(disk, sel) || (sel.type === "totp" ? sel : null); if (tt) A.totp(tt.f.secret.replace(/\s/g, "")).then((c) => copied("one-time code", c, true, disk.settings.clipboard)); else ui.toast({ title: "No one-time code for this item", tone: "neutral" }); return; }
-        if (k === "o") { e.preventDefault(); const url = sel.f.website || (sel.f.urls || [])[0] || sel.f.registry_url; if (url) openUrl(url); else ui.toast({ title: "No website on this item", tone: "neutral" }); return; }
+        if (is("copy-password")) { e.preventDefault(); const v = primaryValue(sel); if (v) { copied((t.fields.find((x) => x.key === t.primary) || {}).label || "secret", v, true, disk.settings.clipboard); act.used(sel.id); } else ui.toast({ title: "Nothing to copy", tone: "neutral" }); return; }
+        if (is("copy-username")) { e.preventDefault(); if (sel.f.username) copied("username", sel.f.username, false); else ui.toast({ title: "No username on this item", tone: "neutral" }); return; }
+        if (is("copy-otp")) { e.preventDefault(); const tt = linkedTotp(disk, sel) || (sel.type === "totp" ? sel : null); if (tt) A.totp(tt.f.secret.replace(/\s/g, "")).then((c) => copied("one-time code", c, true, disk.settings.clipboard)); else ui.toast({ title: "No one-time code for this item", tone: "neutral" }); return; }
+        if (is("open-website")) { e.preventDefault(); const url = sel.f.website || (sel.f.urls || [])[0] || sel.f.registry_url; if (url) openUrl(url); else ui.toast({ title: "No website on this item", tone: "neutral" }); return; }
       }
-      if (/^[1-9]$/.test(e.key) && !e.altKey && !e.shiftKey) { e.preventDefault(); const f = ["all", "type:password", "type:totp", "type:token", "type:apikey", "type:ssh_key", "type:note", "type:cloud", "type:banking"][Number(e.key) - 1]; ui.go({ view: "vault", filter: f }); return; }
+      const filter = K.rangeIndex(e, "filter", keys);
+      if (filter >= 0) { e.preventDefault(); ui.go({ view: "vault", filter: K.command("filter").values[filter] }); return; }
     };
     const onMove = () => act.activity();
     window.addEventListener("keydown", onKey);
@@ -303,8 +299,11 @@ export function Shell({ theme, onTheme }) {
       const st = store.get().disk ? store.get().disk.settings : disk.settings;
       const idleMin = st.inactivity == null || st.inactivity === "" ? 15 : Number(st.inactivity);
       const maxMin = st.sessionTimeout == null || st.sessionTimeout === "" ? 60 : Number(st.sessionTimeout);
-      if (s.unlocked && idleMin > 0 && Date.now() - s.lastActive > idleMin * 60000) act.lock("idle");
-      else if (s.unlocked && maxMin > 0 && Date.now() - s.unlockedAt > maxMin * 60000) act.lock("expired");
+      // Inside the native iPhone app, which sees every touch, the app runs auto-lock.
+      if (s.unlocked && !embedded) {
+        if (idleMin > 0 && Date.now() - s.lastActive > idleMin * 60000) act.lock("idle");
+        else if (maxMin > 0 && Date.now() - s.unlockedAt > maxMin * 60000) act.lock("expired");
+      }
       if (s.readonly && s.readonlyUntil && Date.now() > s.readonlyUntil) act.endReadonly();
     }, 5000);
     const ev = (e) => { const d = e.detail || {}; if (d.name) ui.open(d.name, d.props); };
@@ -340,7 +339,7 @@ export function Shell({ theme, onTheme }) {
           {view === "history" && <History />}
           {view === "settings" && <Settings theme={theme} onTheme={onTheme} />}
         </div>
-        {!pushed && <TabBar view={view} />}
+        {!nativeIos && !pushed && <TabBar view={view} />}
         <CommandHost disk={disk} onTheme={onTheme} />
         <QuickLook disk={disk} />
         <DialogHost />
@@ -350,7 +349,7 @@ export function Shell({ theme, onTheme }) {
   }
   return (
     <div className={cx("shell", !prefs.sidebar && "no-side")}>
-      {prefs.sidebar ? <Sidebar theme={theme} onTheme={onTheme} /> : <div className="side-collapsed drag"><div className="nodrag"><A.IconButton icon="panel-left" label="Show sidebar" kbd={["⇧", "⌘", "B"]} onClick={() => store.savePrefs({ sidebar: true })} /></div>{disk.newerFormat && <div className="nodrag side-collapsed-ro"><A.IconButton icon="eye" label={"Read-only. " + NEWER_VAULT} onClick={() => store.savePrefs({ sidebar: true })} /></div>}</div>}
+      {prefs.sidebar && <Sidebar theme={theme} onTheme={onTheme} />}
       <div className="main" key={view}>
         {view === "vault" && <Vault />}
         {view === "authenticator" && <Authenticator />}
@@ -358,6 +357,8 @@ export function Shell({ theme, onTheme }) {
         {view === "history" && <History />}
         {view === "settings" && <Settings theme={theme} onTheme={onTheme} />}
       </div>
+      {/* After .main: Electron applies app-region in DOM order, so this no-drag must come after the list header's drag. */}
+      {!prefs.sidebar && <div className="side-collapsed drag"><div className="nodrag"><A.IconButton icon="panel-left" label="Show sidebar" kbd={K.kbd("toggle-sidebar", prefs.keys)} onClick={() => store.savePrefs({ sidebar: true })} /></div>{disk.newerFormat && <div className="nodrag side-collapsed-ro"><A.IconButton icon="eye" label={"Read-only. " + NEWER_VAULT} onClick={() => store.savePrefs({ sidebar: true })} /></div>}</div>}
       <CommandHost disk={disk} onTheme={onTheme} />
       <QuickLook disk={disk} />
       <DialogHost />
