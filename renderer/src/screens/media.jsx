@@ -4,6 +4,7 @@ import { useStore, A as act } from "../lib/store.js";
 import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
 import { Cli } from "../ui/kit.jsx";
+import { ContextMenu } from "./vault.jsx";
 
 // The Vault: photos, videos and audio. pm encrypts and stores the files
 // (inside vault.dat, or as encrypted chunks in APM Cloud when signed in);
@@ -76,6 +77,7 @@ export function Media() {
   const readonly = useStore((s) => !!(s.disk && s.disk.readonly) || s.session.readonly);
   const [tab, setTab] = React.useState("all");
   const [viewing, setViewing] = React.useState(null);
+  const [ctx, setCtx] = React.useState(null);
   const [queue, setQueue] = React.useState([]);
   const [problem, setProblem] = React.useState(null);
   const [over, setOver] = React.useState(false);
@@ -171,9 +173,11 @@ export function Media() {
           <A.MediaGrid label={cur.label} min={168}>
             {queue.map((j, i) => <A.MediaTile key={j.key} type={j.video ? "video" : "photo"} name={j.name} detail={i === 0 ? uploadDetail(m.progress) : "Waiting"} progress={i === 0 && m.progress && m.progress.total ? m.progress.done / m.progress.total : i === 0 ? 0 : null} />)}
             {shown.map((it) => <A.MediaTile key={it.id} type={it.type} name={it.name} thumb={it.thumb} locked={it.locked} size={it.size} duration={it.duration || undefined}
-              onOpen={() => setViewing(it.id)} menu={<FileMenu it={it} readonly={readonly} onOpen={() => setViewing(it.id)} />} />)}
+              onOpen={() => setViewing(it.id)} onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, it }); }}
+              menu={<FileMenu it={it} readonly={readonly} onOpen={() => setViewing(it.id)} />} />)}
           </A.MediaGrid>
         )}
+      {ctx && <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={fileItems(ctx.it, readonly, () => setViewing(ctx.it.id))} />}
       {viewing && <Viewer id={viewing} list={shown.length ? shown : m.items} storage={m.storage} readonly={readonly} onMove={setViewing} onClose={() => setViewing(null)} />}
     </Page>
   );
@@ -207,9 +211,14 @@ function fileActions(it, readonly) {
     .concat(readonly ? [] : [{ label: "Delete", icon: "trash-2", danger: true, onSelect: () => confirmDelete(it) }]);
 }
 
+// The ellipsis menu and the right-click menu offer the same actions.
+function fileItems(it, readonly, onOpen) {
+  return [{ label: "Open", icon: "maximize-2", onSelect: onOpen }].concat(fileActions(it, readonly));
+}
+
 function FileMenu({ it, readonly, onOpen }) {
   return <A.Menu align="end" width={200} label={"Actions for " + it.name} trigger={<A.IconButton icon="ellipsis" label={"More for " + it.name} tip={false} />}
-    items={[{ label: "Open", icon: "maximize-2", onSelect: onOpen }].concat(fileActions(it, readonly))} />;
+    items={fileItems(it, readonly, onOpen)} />;
 }
 
 function confirmDelete(it, after) {

@@ -9,6 +9,8 @@ html[data-density="compact"]{--row:44px}
 /* Sidebar hidden: no rail. The show-sidebar button sits in the titlebar after
    the traffic lights, and the first pane's top bar starts after the button. */
 html[data-titlebar="inset"] .shell{--lights:68px}
+/* The media viewer covers the window; its top bar starts after the traffic lights. */
+html[data-titlebar="inset"]{--mv-lead:84px}
 .shell.no-side{--side-x:calc(var(--lights) + 12px);--side-inset:calc(var(--side-x) + var(--control-sm) + 12px);grid-template-columns:minmax(0,1fr)}
 .shell.no-side:has(.side-collapsed-ro){--side-inset:calc(var(--side-x) + var(--control-sm) * 2 + 16px)}
 /* Only a list docked at the left edge meets the traffic lights; a centered one

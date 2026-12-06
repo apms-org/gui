@@ -1842,11 +1842,11 @@ const MEDIA_ICON={photo:"image",video:"video",audio:"music"};
 // One file in the gallery. A thumbnail fills the square edge to edge; a file
 // without one (audio, a locked file, a video still uploading) shows its type
 // icon, name and size instead.
-function MediaTile({type="photo",name="",thumb,locked=false,duration,size,detail,selected=false,onSelect,onOpen,menu,progress,className,style}){
+function MediaTile({type="photo",name="",thumb,locked=false,duration,size,detail,selected=false,onSelect,onOpen,onContextMenu,menu,progress,className,style}){
   const pic=!!thumb&&!locked;
   const meta=detail!=null?detail:fmtSize(size);
   const label=[name,locked?"locked":null,type==="video"&&duration?fmtDuration(duration):null,meta||null].filter(Boolean).join(", ");
-  return h("div",{className:cx("apm-mtile","is-"+type,pic&&"has-thumb",locked&&"is-locked",selected&&"is-selected",className),role:"listitem",style},
+  return h("div",{className:cx("apm-mtile","is-"+type,pic&&"has-thumb",locked&&"is-locked",selected&&"is-selected",className),role:"listitem",style,onContextMenu},
     h("button",{type:"button",className:"apm-mtile-hit","aria-label":label,title:name,onClick:onOpen},
       pic?h("img",{src:thumb,alt:"",draggable:false,loading:"lazy",decoding:"async"})
         :h("span",{className:"apm-mtile-ph"},
