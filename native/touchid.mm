@@ -1,25 +1,3 @@
-// Inline Touch ID for the APM desktop app.
-//
-// An LAContext paired with an LAAuthenticationView (macOS 12+) shows its prompt
-// in that view instead of the system "… is trying to …" alert. This module
-// puts the view over the lock screen's Touch ID button (mini, 16 pt) or the
-// approval panel's glyph, so the fingerprint check runs in place, the way the
-// macOS lock screen does it.
-//
-// It uses Node-API only, so one build loads in any Electron version. Build it
-// with `npm run build:native`.
-//
-//   available()                                     -> boolean
-//   start(handle, rect, dark, reason, cb[, glyphSize]) -> boolean, cb(ok, laErrorCode) once
-//   move(rect, dark[, glyphSize])  (re-centres; the size stays the one start() picked)
-//   cancel()
-//
-// handle is BrowserWindow#getNativeWindowHandle(). rect is in window points,
-// measured from the top left, and the glyph is centred in it. glyphSize
-// (default 16) picks the system glyph size nearest to it: 16, 32, 64 or 128
-// points. LAAuthenticationView sizes itself to its control size, so these are
-// the only sizes it draws at.
-
 #import <AppKit/AppKit.h>
 #import <LocalAuthentication/LocalAuthentication.h>
 #import <LocalAuthenticationEmbeddedUI/LocalAuthenticationEmbeddedUI.h>

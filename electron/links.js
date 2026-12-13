@@ -1,8 +1,5 @@
 "use strict";
 
-// One-click MCP install links for the assistants on Settings → AI access.
-// Only these exact prefixes open, and only for APM's own server entry, so the
-// renderer can't hand an arbitrary app link to the OS.
 const MCP_INSTALL_PREFIXES = [
   "cursor://anysphere.cursor-deeplink/mcp/install?",
   "vscode:mcp/install?",

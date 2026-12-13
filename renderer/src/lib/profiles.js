@@ -9,7 +9,7 @@ export const CIPHERS = [
   { value: "XChaCha20-Poly1305", label: "XChaCha20-Poly1305", note: "Constant-time in software. Uses a 24-byte nonce." }
 ];
 export const recommendProfile = (ramGB, cores) => (ramGB >= 16 && cores >= 8 ? "paranoid" : ramGB >= 8 && cores >= 4 ? "hardened" : "standard");
-export const describe = (p) => p.kdf === "PBKDF2" ? "PBKDF2 · " + p.time.toLocaleString() + " iterations" : p.kdf + " · t=" + p.time + " · " + p.memory + " MiB · p=" + p.threads;
+export const describe = (p) => p.kdf === "PBKDF2" ? "PBKDF2 | " + p.time.toLocaleString() + " iterations" : p.kdf + " | t=" + p.time + " | " + p.memory + " MiB | p=" + p.threads;
 export const PASSWORD_RULES = [
   { id: "len", label: "At least 8 characters", test: (s) => s.length >= 8 },
   { id: "upper", label: "An uppercase letter", test: (s) => /[A-Z]/.test(s) },

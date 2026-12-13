@@ -69,6 +69,16 @@ function broadcast(event, data) {
 }
 
 backend.on("event", (event, data) => broadcast(event, data));
+// --live (npm run debug): reload open pages whenever dist/ changes.
+if (flag("live")) {
+  let timer = null;
+  fs.mkdirSync(dist, { recursive: true });
+  fs.watch(dist, { recursive: true }, (_e, file) => {
+    if (String(file).endsWith(".map")) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => broadcast("dev:reload"), 250);
+  });
+}
 // --mock-sync answers the APM Sync methods itself (scripts/sync-mock.mjs).
 const syncMock = flag("mock-sync") ? createSyncMock({ broadcast, backend }) : null;
 backend.on("log", (line) => process.stderr.write("[pm] " + line + "\n"));

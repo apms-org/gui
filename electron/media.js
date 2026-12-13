@@ -1,16 +1,10 @@
 "use strict";
 
-// apm-media:// streams Vault files to <img>, <video> and <audio> without
-// writing plaintext to disk. apm-media://item/<id> asks pm (media.read) for
-// the bytes in slices; apm-media://picked/?path=… serves a file you just
-// picked in the open dialog, so the window can grab a video frame for its
-// thumbnail before the file is added.
-
 const fs = require("node:fs");
 
 const SCHEME = "apm-media";
 // pm answers at most 8 MiB per media.read. One 4 MiB slice is one encrypted
-// chunk, so a slice never decrypts more than it returns.
+// chunk, so a slice never decrypts more than it returns. at least that is what I have think.s
 const SLICE = 4 * 1024 * 1024;
 
 const PRIVILEGES = { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, bypassCSP: false };

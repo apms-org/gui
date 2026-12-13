@@ -103,6 +103,8 @@ export function Setup({ onCancel }) {
   const status = useStore((s) => s.status) || {};
   const disk = useStore((s) => s.disk);
   const [step, setStep] = React.useState(0);
+  const [reached, setReached] = React.useState(0);
+  React.useEffect(() => setReached((r) => Math.max(r, step)), [step]);
   const [pw, setPw] = React.useState("");
   const [pw2, setPw2] = React.useState("");
   const cores = navigator.hardwareConcurrency || 8;
@@ -235,7 +237,6 @@ export function Setup({ onCancel }) {
         </A.KeyValueList>
       </A.FieldGroup>
       {(creating || created) && <A.KeyDerivation framed title={created ? "Vault created" : "Deriving your key"} detail={describe(P)} value={progress * 100} />}
-      {!creating && !created && <p className="help">Recovery comes next. It is optional.</p>}
     </div>,
     <div className="stack-20" key="rec">
       <p className="help-lg">If you forget your master password, a code sent to your email plus a recovery key gets you back in. Without them, a forgotten password means a lost vault.</p>
@@ -280,7 +281,7 @@ export function Setup({ onCancel }) {
     ["Set up recovery", "A way back in if you ever forget your master password."]
   ];
 
-  const steps = SETUP_STEPS.map((s, i) => ({ value: s, label: s, optional: i === 5 && !finished, disabled: creating || (created && i <= 4) }));
+  const steps = SETUP_STEPS.map((s, i) => ({ value: s, label: s, optional: i === 5 && !finished, disabled: creating || (created && i <= 4) || (i > step && !canNext) }));
   if (finished) {
     return (
       <>
@@ -300,7 +301,7 @@ export function Setup({ onCancel }) {
   return (
     <>
       <Traffic />
-      <A.Wizard steps={steps} value={SETUP_STEPS[step]} onStep={(v) => setStep(SETUP_STEPS.indexOf(v))} note={U.os("Everything stays on this Mac.")}
+      <A.Wizard steps={steps} value={SETUP_STEPS[step]} reached={SETUP_STEPS[reached]} onStep={(v) => setStep(SETUP_STEPS.indexOf(v))} note={U.os("Everything stays on this Mac.")}
         title={titles[step][0]} description={titles[step][1]} bodyKey={step}
         footerStart={created ? null : <A.Button variant="ghost" onClick={() => (step === 0 ? onCancel() : setStep(step - 1))} disabled={creating}>{step === 0 ? "Cancel" : "Back"}</A.Button>}
         footer={<>

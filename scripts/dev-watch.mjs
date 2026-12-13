@@ -6,17 +6,22 @@
 // - ../CLI (*.go): pm is rebuilt, then the app restarts.
 // - native/touchid.mm: the Touch ID module is rebuilt, then the app restarts.
 //
+// --debug (npm run dev): also the React development build, and ../design-system
+// synced into the app on save.
+//
 // The vault locks when the app restarts, like any relaunch. Ctrl+C stops everything.
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { watchSource } from "./sync-design-system.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cli = path.resolve(root, "..", "CLI");
 const ds = path.resolve(root, "..", "design-system");
 const PORT = Number(process.env.APM_DEV_DEVTOOLS_PORT) || 9333;
+const debug = process.argv.includes("--debug");
 const electronBin = path.join(root, "node_modules", ".bin", process.platform === "win32" ? "electron.cmd" : "electron");
 
 const log = (...a) => console.log("\x1b[2m[dev]\x1b[0m", ...a);
@@ -94,7 +99,8 @@ async function main() {
   await node("build-native.mjs", "--optional");
 
   // The renderer watcher writes dist/; it runs for as long as this does.
-  const renderer = spawn(process.execPath, [path.join(root, "scripts", "build-renderer.mjs"), "--watch"], { cwd: root, stdio: "inherit" });
+  const renderer = spawn(process.execPath, [path.join(root, "scripts", "build-renderer.mjs"), "--watch", ...(debug ? ["--debug"] : [])], { cwd: root, stdio: "inherit" });
+  if (debug && !watchSource()) log("no design system next to GUI, so it is not synced on save");
   await new Promise((r) => setTimeout(r, 1500));
   startApp();
 

@@ -15,12 +15,14 @@ if (!fs.existsSync(path.join(ds, "bundle.js"))) {
 const stale = outOfDate(sourceDir());
 if (stale.length) console.log("note: " + sourceDir() + " has changes not synced into the app (" + stale.slice(0, 3).join(", ") + (stale.length > 3 ? ", ..." : "") + "). Run npm run ds:sync to take them.");
 const watching = process.argv.includes("--watch");
+// --debug: React development build, and JSX tagged with its source file so React DevTools can open it in an editor.
+const debug = process.argv.includes("--debug");
 const CSS_ORDER = ["base.css", "auth.css", "shell.css", "pages.css"];
 
 const inputOptions = {
   input: path.join(src, "src", "main.jsx"),
-  cwd: root,
-  transform: { jsx: { runtime: "classic", pragma: "React.createElement", pragmaFrag: "React.Fragment" } },
+  cwd: debug ? "/" : root,
+  transform: { jsx: { runtime: "classic", pragma: "React.createElement", pragmaFrag: "React.Fragment", development: debug } },
   logLevel: "warn"
 };
 
@@ -64,8 +66,8 @@ function copyAssets() {
   copy(path.join(ds, "bundle.css"), path.join(dist, "ds.css"));
   copy(path.join(ds, "bundle.js"), path.join(dist, "ds.js"));
   copyDir(path.join(ds, "fonts"), path.join(dist, "fonts"), (n) => /\.woff2?$/.test(n));
-  copy(path.join(src, "vendor", "react.production.min.js"), path.join(dist, "react.js"));
-  copy(path.join(src, "vendor", "react-dom.production.min.js"), path.join(dist, "react-dom.js"));
+  copy(debug ? path.join(root, "node_modules", "react", "umd", "react.development.js") : path.join(src, "vendor", "react.production.min.js"), path.join(dist, "react.js"));
+  copy(debug ? path.join(root, "node_modules", "react-dom", "umd", "react-dom.development.js") : path.join(src, "vendor", "react-dom.production.min.js"), path.join(dist, "react-dom.js"));
   copy(path.join(src, "index.html"), path.join(dist, "index.html"));
   copy(path.join(src, "web-shim.js"), path.join(dist, "web-shim.js"));
   copy(path.join(src, "approval.html"), path.join(dist, "approval.html"));
@@ -110,8 +112,8 @@ async function watchMode() {
     const p = path.join(src, dir);
     if (fs.existsSync(p)) fs.watch(p, { recursive: true }, refresh);
   }
-  for (const p of [path.join(ds, "components"), path.join(ds, "fonts")]) fs.watch(p, { recursive: true }, refresh);
-  for (const file of [path.join(src, "index.html"), path.join(src, "approval.html"), path.join(src, "src", "approval", "approval.css"), path.join(src, "web-shim.js"), path.join(ds, "tokens.css")]) fs.watch(file, refresh);
+  fs.watch(path.dirname(ds), { recursive: true }, refresh);
+  for (const file of [path.join(src, "index.html"), path.join(src, "approval.html"), path.join(src, "src", "approval", "approval.css"), path.join(src, "web-shim.js")]) fs.watch(file, refresh);
   console.log("watching renderer for changes");
 }
 

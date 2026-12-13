@@ -1,15 +1,5 @@
 "use strict";
 
-// OS notifications for APM Sync sign-in requests.
-//
-// pm desktop sends device.pending when a new device asks to join the
-// account, both live and whenever it catches up (unlock, a reconnected event
-// stream), and keeps listening while the vault is locked. This posts one
-// native notification per device id for the life of the app. It only ever
-// shows the device's name and platform: never the approval words or anything
-// from the vault. Clicking it brings the window forward; the page unlocks
-// first if it has to, then opens the approval prompt for that device.
-
 const PLATFORMS = { macos: "macOS", darwin: "macOS", windows: "Windows", win32: "Windows", linux: "Linux", android: "Android", ios: "iOS" };
 const ID_RE = /^[0-9A-Za-z-]{1,64}$/;
 
@@ -29,10 +19,6 @@ function noticeFor(device, locked) {
 }
 
 class SignInNotifier {
-  // o.Notification: Electron's class. o.open(id): bring the window forward
-  // and review that device. o.inView(): true while the approval prompt can
-  // already be seen (window focused and the vault unlocked), so no
-  // notification is needed.
   constructor(o) {
     this.Notification = o.Notification;
     this.open = o.open;
@@ -66,7 +52,7 @@ class SignInNotifier {
   }
 
   // Another device approved or denied it: the notification has nothing left
-  // to offer.
+  // to offer (hopefully)
   decided(data) {
     const id = data && typeof data.id === "string" ? data.id : "";
     const n = this.shown.get(id);

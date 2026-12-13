@@ -120,6 +120,7 @@ export function Vault() {
   const click = (e, it) => {
     if (e.metaKey || e.ctrlKey) { const m = new Set(u.multi.length ? u.multi : current ? [current.id] : []); m.has(it.id) ? m.delete(it.id) : m.add(it.id); ui.setMulti(Array.from(m)); ui.select(it.id); return; }
     if (e.shiftKey && current) { const a = flat.findIndex((x) => x.id === current.id); const b = flat.findIndex((x) => x.id === it.id); const [lo, hi] = a < b ? [a, b] : [b, a]; ui.setMulti(flat.slice(lo, hi + 1).map((x) => x.id)); return; }
+    if (u.multi.length > 1) { const m = u.multi.includes(it.id) ? u.multi.filter((x) => x !== it.id) : u.multi.concat(it.id); ui.setMulti(m.length > 1 ? m : []); ui.select(m.includes(it.id) ? it.id : m[m.length - 1]); return; }
     ui.setMulti([]); ui.select(it.id);
   };
 
@@ -132,16 +133,18 @@ export function Vault() {
   return (
     <>
       <section className="list" aria-label="Items">
-        <A.ListHeader className="list-head drag" title={filterLabel(filter, disk)} count={list.length}
+        <A.ListHeader className="list-head drag" title={multi.length ? multi.length + " selected" : filterLabel(filter, disk)} count={multi.length ? null : list.length}
           leading={phone && <A.IconButton icon="panel-left" label="Library" className="phone-menu" onClick={() => ui.drawer(true)} />}
           search={<A.SearchField ref={searchRef} value={u.query} onChange={(v) => { ui.query(v); }} placeholder={"Search " + (filter === "all" ? "" : filterLabel(filter, disk).toLowerCase() + ", ") + U.n(list.length, "item")} shortcut={phone ? null : K.kbd("find", prefs.keys)} />}
-          actions={filter === "trash" ? (
+          actions={multi.length ? <>
+              <A.Button size="sm" variant="ghost" onClick={() => ui.setMulti(flat.map((x) => x.id))} disabled={multi.length === flat.length}>Select all</A.Button>
+              <A.Button size="sm" variant="ghost" onClick={() => ui.setMulti([])}>Clear</A.Button>
+            </> : filter === "trash" ? (
               <A.Button size="sm" variant="ghost" icon="trash-2" disabled={!disk.trash.length} onClick={() => ui.open("confirm", { title: "Empty Trash?", description: disk.trash.length + " item" + (disk.trash.length === 1 ? "" : "s") + " will be deleted permanently. History still holds older vault snapshots until you prune them.", icon: "trash-2", tone: "danger", confirm: "Empty Trash", onConfirm: async () => { const n = await act.emptyTrash(); if (n) ui.toast({ title: "Deleted " + n + " item" + (n === 1 ? "" : "s") + " permanently" }); } })}>Empty</A.Button>
             ) : <>
               <A.Menu align="end" width={200} items={[{ section: "Sort by" }].concat(sortMenu)} trigger={<A.IconButton icon="arrow-up-down" label={"Sort: " + SORTS.find((s) => s.value === (prefs.sort || "recent")).label} tip={false} />} />
               <A.Button variant="primary" size="sm" icon="plus" onClick={() => ui.open("new", { type: filter.startsWith("type:") ? filter.slice(5) : null })} disabled={ro}>New</A.Button>
             </>} />
-        {multi.length > 0 && <A.SelectionBar count={multi.length} onClear={() => ui.setMulti([])} />}
         <div className="list-scroll" role="listbox" aria-label={filterLabel(filter, disk)} aria-multiselectable="true">
           {groups.length === 0 && (
             u.query ? <A.EmptyState icon="search" title={"No matches for “" + u.query + "”"} action={<A.Button size="sm" onClick={() => ui.query("")}>Clear search</A.Button>}>Search looks at names, usernames, websites, types and spaces.</A.EmptyState>
@@ -156,7 +159,7 @@ export function Vault() {
                   const sel = multi.includes(it.id);
                   const act2 = current && current.id === it.id && !multi.length;
                   return (
-                    <A.ItemRow key={it.id} data-row={it.id} title={titleOf(it)} subtitle={filter === "trash" ? "Deleted " + U.agoLong(it.deletedAt) : subOf(it)} mono={["ssh_key", "ssh_config", "apikey", "cloud", "k8s"].includes(it.type)} time={U.ago(filter === "trash" ? it.deletedAt : it.used)} favorite={it.fav} alert={alerts[it.id] || null} active={act2 || sel} selected={sel} icon={it.type === "password" ? undefined : getType(it.type).icon} src={iconFor(it)} onClick={(e) => click(e, it)}
+                    <A.ItemRow key={it.id} data-row={it.id} title={titleOf(it)} subtitle={filter === "trash" ? "Deleted " + U.agoLong(it.deletedAt) : subOf(it)} mono={["ssh_key", "ssh_config", "apikey", "cloud", "k8s"].includes(it.type)} time={U.ago(filter === "trash" ? it.deletedAt : it.used)} favorite={it.fav} alert={alerts[it.id] || null} active={act2} selected={sel} checked={multi.length ? sel : undefined} icon={it.type === "password" ? undefined : getType(it.type).icon} src={iconFor(it)} onClick={(e) => click(e, it)}
                       onMouseEnter={() => { hover.current = it.id; }} onMouseMove={() => { hover.current = it.id; }} onMouseLeave={() => { if (hover.current === it.id) hover.current = null; }}
                       onClickCapture={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) { e.stopPropagation(); e.preventDefault(); click(e, it); } }}
                       onContextMenu={(e) => { e.preventDefault(); if (!sel) { ui.setMulti([]); ui.select(it.id); } setCtx({ x: e.clientX, y: e.clientY, it }); }}
@@ -209,7 +212,7 @@ function Bulk({ ids, disk }) {
           <A.Button icon="file-down" onClick={() => ui.open("export", { ids })}>Export</A.Button>
           <A.Button variant="danger" icon="trash-2" onClick={() => ui.open("delete", { ids })}>Delete</A.Button>
         </div>
-        <p className="help">Hold <A.Kbd keys={["⌘"]} /> to add or remove items, <A.Kbd keys={["⇧"]} /> to select a range. <A.Kbd keys={["Esc"]} /> clears.</p>
+        <p className="help">Click to add or remove items, <A.Kbd keys={["⇧"]} /> for a range. <A.Kbd keys={["Esc"]} /> clears.</p>
       </div>
     </section>
   );

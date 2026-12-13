@@ -112,6 +112,7 @@
       var msg;
       try { msg = JSON.parse(m.data); } catch (err) { return; }
       if (!msg || typeof msg.event !== "string") return;
+      if (msg.event === "dev:reload") { location.reload(); return; }
       var set = listeners[msg.event];
       if (!set) return;
       set.slice().forEach(function (cb) {

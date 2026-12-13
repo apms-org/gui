@@ -53,13 +53,13 @@ export declare function ItemIcon(props: ItemIconProps): React.ReactElement;
 export interface NavItemProps { icon?: IconName; label: React.ReactNode; count?: React.ReactNode; badge?: { tone?: Tone; text: string } | null; /** A small status dot before the count or badge, for something to look at that isn't counted, e.g. unreviewed activity. */ dot?: boolean | Tone | { tone?: Tone; label?: string } | null; kbd?: string | string[]; active?: boolean; href?: string; onClick?: () => void; className?: string }
 export declare function NavItem(props: NavItemProps): React.ReactElement;
 
-export interface ItemRowProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title' | 'onClick'> { title: string; subtitle?: string; letter?: string; icon?: IconName; src?: string; time?: string; favorite?: boolean; alert?: 'warning' | 'danger'; mono?: boolean; active?: boolean; selected?: boolean; solid?: boolean; onClick?: (event: React.MouseEvent) => void; href?: string; className?: string }
+export interface ItemRowProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title' | 'onClick'> { title: string; subtitle?: string; letter?: string; icon?: IconName; src?: string; time?: string; favorite?: boolean; alert?: 'warning' | 'danger'; mono?: boolean; active?: boolean; selected?: boolean; checked?: boolean; solid?: boolean; onClick?: (event: React.MouseEvent) => void; href?: string; className?: string }
 export declare function ItemRow(props: ItemRowProps): React.ReactElement;
 
 export interface FieldGroupProps { children?: React.ReactNode; className?: string; style?: React.CSSProperties }
 export declare function FieldGroup(props: FieldGroupProps): React.ReactElement;
 
-export interface SecretFieldProps { label: string; icon?: IconName; value?: React.ReactNode; totp?: string; copyValue?: string; secret?: boolean; mono?: boolean; multiline?: boolean; href?: string; reveal?: boolean; pinned?: boolean; copyable?: boolean; onCopy?: (label: string, value: string) => void; onReveal?: () => Promise<string | null> | string | null; copy?: () => Promise<boolean | void> | boolean | void; length?: number; children?: React.ReactNode; extra?: React.ReactNode }
+export interface SecretFieldProps { label: string; icon?: IconName; value?: React.ReactNode; totp?: string; copyValue?: string; secret?: boolean; mono?: boolean; multiline?: boolean; href?: string; reveal?: boolean; pinned?: boolean; copyable?: boolean; onCopy?: (label: string, value: string) => void; onReveal?: () => Promise<string | null> | string | null; copy?: () => Promise<boolean | void> | boolean | void; length?: number; children?: React.ReactNode; extra?: React.ReactNode; hint?: string }
 export declare function SecretField(props: SecretFieldProps): React.ReactElement;
 
 export interface TotpCodeServed { code: string; next: string; step: number; period?: number; now?: number }
@@ -258,7 +258,7 @@ export interface TouchIdButtonProps extends Omit<ButtonProps, 'variant' | 'size'
 export declare const TouchIdButton: React.ForwardRefExoticComponent<TouchIdButtonProps & React.RefAttributes<HTMLButtonElement>>;
 
 export interface WizardStep { value: string; label: React.ReactNode; optional?: boolean | string; disabled?: boolean }
-export interface WizardProps { steps: Array<string | WizardStep>; value?: string; onStep?: (value: string) => void; complete?: boolean; brand?: React.ReactNode; note?: React.ReactNode; noteIcon?: IconName | null; title?: React.ReactNode; description?: React.ReactNode; count?: React.ReactNode | false; footer?: React.ReactNode; footerStart?: React.ReactNode; bodyKey?: string | number; label?: string; children?: React.ReactNode; className?: string }
+export interface WizardProps { steps: Array<string | WizardStep>; value?: string; reached?: string; onStep?: (value: string) => void; complete?: boolean; brand?: React.ReactNode; note?: React.ReactNode; noteIcon?: IconName | null; title?: React.ReactNode; description?: React.ReactNode; count?: React.ReactNode | false; footer?: React.ReactNode; footerStart?: React.ReactNode; bodyKey?: string | number; label?: string; children?: React.ReactNode; className?: string }
 export declare function Wizard(props: WizardProps): React.ReactElement;
 
 export interface GeneratorOptions { mode: 'random' | 'passphrase' | 'pin'; length?: number; upper?: boolean; lower?: boolean; digits?: boolean; symbols?: boolean; avoidAmbiguous?: boolean; words?: number; separator?: string; capitalize?: boolean; number?: boolean; pinLength?: number }
@@ -270,7 +270,7 @@ export declare function PaneBar(props: PaneBarProps): React.ReactElement;
 export interface BreadcrumbItem { label: React.ReactNode; icon?: IconName; onClick?: () => void; accent?: boolean }
 export interface BreadcrumbsProps { items?: BreadcrumbItem[]; current: React.ReactNode; label?: string; className?: string }
 export declare function Breadcrumbs(props: BreadcrumbsProps): React.ReactElement;
-export interface ItemHeroProps { icon?: React.ReactNode; title: React.ReactNode; badges?: React.ReactNode; children?: React.ReactNode; className?: string }
+export interface ItemHeroProps { icon?: React.ReactNode; title: React.ReactNode; badges?: React.ReactNode; children?: React.ReactNode; stacked?: boolean; className?: string }
 export declare function ItemHero(props: ItemHeroProps): React.ReactElement;
 export interface IdentifierProps { space: React.ReactNode; type: React.ReactNode; name: React.ReactNode; onClick?: () => void; title?: string; className?: string }
 export declare function Identifier(props: IdentifierProps): React.ReactElement;

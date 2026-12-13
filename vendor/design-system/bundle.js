@@ -256,16 +256,19 @@ function NavItem({icon,label,count,badge,dot,kbd,active=false,href,onClick,class
   return h("button",{type:"button",className:cls,onClick,"aria-current":active?"page":undefined},kids);
 }
 
-function ItemRow({title,subtitle,letter,icon,src,time,favorite=false,alert,mono=false,active=false,selected=false,solid=false,onClick,href,className,...rest}){
+function ItemRow({title,subtitle,letter,icon,src,time,favorite=false,alert,mono=false,active=false,selected=false,checked,solid=false,onClick,href,className,...rest}){
   const flags=[];
   if(alert)flags.push(h("span",{key:"a",className:"is-"+(alert==="danger"?"danger":"warning"),title:alert==="danger"?"Compromised":"Needs attention"},h(Icon,{name:"triangle-alert",size:13,strokeWidth:2})));
   if(favorite)flags.push(h("span",{key:"f",title:"Favorite"},h(Icon,{name:"star",size:13,filled:true,strokeWidth:1.5})));
-  const kids=[h(ItemIcon,{key:"t",name:title,letter,icon,src,solid}),
+  const lead=checked==null?h(ItemIcon,{key:"t",name:title,letter,icon,src,solid})
+    :h("span",{key:"t",className:cx("apm-row-check",checked&&"is-on"),"aria-hidden":true},h("span",{className:"apm-check-box"},h(Icon,{name:"check",size:12,strokeWidth:2.75})));
+  const kids=[lead,
     h("span",{key:"x",className:"apm-row-text"},h("span",{className:"apm-row-title"},title),subtitle&&h("span",{className:cx("apm-row-sub",mono&&"is-mono")},subtitle)),
     h("span",{key:"m",className:"apm-row-meta"},time&&h("span",{className:"apm-row-time"},time),h("span",{className:"apm-row-flags"},flags))];
   const cls=cx("apm-row",active&&"is-active",selected&&"is-selected",className);
-  if(href)return h("a",Object.assign({},rest,{href,className:cls,"aria-current":active?"true":undefined}),kids);
-  return h("button",Object.assign({},rest,{type:"button",className:cls,onClick,"aria-current":active?"true":undefined}),kids);
+  const aria={"aria-current":active?"true":undefined,"aria-pressed":checked==null?undefined:!!checked};
+  if(href)return h("a",Object.assign({},rest,aria,{href,className:cls}),kids);
+  return h("button",Object.assign({},rest,aria,{type:"button",className:cls,onClick}),kids);
 }
 
 function FieldGroup({children,className,style}){
@@ -282,7 +285,7 @@ function copyText(text){
   return Promise.resolve();
 }
 
-function SecretField({label,icon,value,copyValue,secret=false,mono=false,multiline=false,href,totp:totpSecret,reveal=false,pinned=false,copyable=true,onCopy,onReveal,copy:copyOver,length,children,extra}){
+function SecretField({label,icon,value,copyValue,secret=false,mono=false,multiline=false,href,totp:totpSecret,reveal=false,pinned=false,copyable=true,onCopy,onReveal,copy:copyOver,length,children,extra,hint}){
   const [shown,setShown]=useState(reveal);
   const [copied,setCopied]=useState(false);
   const [revealTick,setRevealTick]=useState(0);
@@ -315,7 +318,7 @@ function SecretField({label,icon,value,copyValue,secret=false,mono=false,multili
   if(copyable)actions.push(h(IconButton,{key:"c",icon:copied?"check":"copy",label:copied?"Copied":"Copy "+String(label||"").toLowerCase(),size:"sm",tone:copied?"success":undefined,onClick:copy}));
   if(extra)actions.push(h(Fragment,{key:"e"},extra));
   return h("div",{className:cx("apm-sf",pinned&&"is-pinned")},
-    h("div",{className:"apm-sf-label"},icon&&h(Icon,{name:icon,size:14}),h("span",null,label)),
+    h(Tooltip,{label:hint,side:"right",className:"apm-sf-tip"},h("div",{className:"apm-sf-label"},icon&&h(Icon,{name:icon,size:14}),h("span",null,label))),
     h("div",{className:"apm-sf-body"},(display!=null&&display!=="")&&h("div",{key:secret?(shown?"s":"m"):"v",className:valueCls,onClick:href?undefined:copy,title:copyable&&!href?"Click to copy":undefined},display),children),
     h("div",{className:"apm-sf-actions"},actions),
     copied&&h("span",{className:"apm-sf-copied",role:"status"},h(Icon,{name:"check",size:12,strokeWidth:2.25}),"Copied"));
@@ -1383,23 +1386,26 @@ const TouchIdButton=forwardRef(function TouchIdButton({scanning=false,glyph=fals
 // A flow that owns the window: its steps on a rail at the left, one step's
 // title and content in the middle, and Back and Continue in a foot that stays
 // in view. `complete` shows every step done and a centered finish.
-function Wizard({steps=[],value,onStep,complete=false,brand,note,noteIcon="hard-drive",title,description,count,footer,footerStart,bodyKey,label="Steps",children,className}){
+function Wizard({steps=[],value,reached,onStep,complete=false,brand,note,noteIcon="hard-drive",title,description,count,footer,footerStart,bodyKey,label="Steps",children,className}){
   const norm=steps.map(o=>typeof o==="string"?{value:o,label:o}:o);
   const cur=complete?norm.length:Math.max(0,norm.findIndex(o=>o.value===value));
+  const top=Math.max(cur,norm.findIndex(o=>o.value===reached));
   const cnt=count!==undefined?count:"Step "+(cur+1)+" of "+norm.length;
+  const bar=count===undefined&&h("div",{className:"apm-wizard-progress",role:"progressbar","aria-label":label,"aria-valuemin":1,"aria-valuemax":norm.length,"aria-valuenow":cur+1,"aria-valuetext":cnt},norm.map((o,i)=>h("i",{key:o.value,className:i<=cur?"is-on":undefined})));
   return h("div",{className:cx("apm-wizard",className)},
     h("aside",{className:"apm-wizard-rail"},
       h("div",{className:"apm-wizard-brand"},brand!==undefined?brand:[h(Mark,{key:"m",tile:true,size:28}),h("span",{key:"t"},"APM")]),
       h("ol",{className:"apm-wizard-steps","aria-label":label},norm.map((o,i)=>{
-        const state=i<cur?"done":i===cur?"current":"todo";
+        const state=i===cur?"current":i<top?"done":i===top?"reached":"todo";
         return h("li",{key:o.value,className:cx("apm-wizard-step",state!=="todo"&&"is-"+state),"aria-current":state==="current"?"step":undefined},
-          h("button",{type:"button",disabled:complete||i>cur||!!o.disabled||!onStep,onClick:()=>onStep&&onStep(o.value)},
+          h("button",{type:"button",disabled:complete||i>top||!!o.disabled||!onStep,onClick:()=>onStep&&onStep(o.value)},
             h("span",{className:"apm-wizard-dot"},state==="done"?h(Icon,{name:"check",size:11,strokeWidth:3}):i+1),
             o.label,
             o.optional&&h("span",{className:"apm-wizard-opt"},typeof o.optional==="string"?o.optional:"Optional")));
       })),
       note&&!complete&&h("p",{className:"apm-wizard-note"},noteIcon&&h(Icon,{name:noteIcon,size:13}),note)),
     h("main",{className:"apm-wizard-main"},
+      bar&&!complete&&h("div",{className:"apm-wizard-top"},bar),
       complete
         ?h("div",{key:"done",className:"apm-wizard-body is-done"},
           h("span",{className:"apm-wizard-badge"},h(Icon,{name:"check",size:24,strokeWidth:2.5})),
@@ -1407,7 +1413,7 @@ function Wizard({steps=[],value,onStep,complete=false,brand,note,noteIcon="hard-
           description&&h("p",{className:"apm-wizard-desc"},description),
           children)
         :h("div",{key:bodyKey!=null?bodyKey:cur,className:"apm-wizard-body"},
-          cnt&&h("div",{className:"apm-wizard-count"},cnt),
+          !bar&&cnt&&h("div",{className:"apm-wizard-count"},cnt),
           title&&h("h1",{className:"apm-wizard-title"},title),
           description&&h("p",{className:"apm-wizard-desc"},description),
           h("div",{className:"apm-wizard-content"},children)),
@@ -1468,11 +1474,14 @@ function Breadcrumbs({items=[],current,label="Breadcrumb",className}){
 
 // The head of an item: its icon, the title, a row of badges and a line under
 // them for identifiers. An element as title (an input) replaces the heading.
-function ItemHero({icon,title,badges,children,className}){
+// stacked keeps badges and children on separate rows with plain badges,
+// as the item editor shows them.
+function ItemHero({icon,title,badges,children,stacked,className}){
   return h("div",{className:cx("apm-hero",className)},icon,
     h("div",{className:"apm-hero-text"},
       React.isValidElement(title)?title:h("h2",{className:"apm-hero-title"},title),
-      (badges||children)&&h("div",{className:"apm-hero-meta"},badges,children)));
+      stacked?badges&&h("div",{className:"apm-hero-badges"},badges):(badges||children)&&h("div",{className:"apm-hero-meta"},badges,children),
+      stacked&&children&&h("div",{className:"apm-hero-ident"},children)));
 }
 
 // The identifier pm uses for an item, space:type:name, in mono. Clicking it

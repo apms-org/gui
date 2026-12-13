@@ -1,7 +1,5 @@
 "use strict";
 
-// Preload for the approval panel. It exposes only what the panel needs: no
-// generic backend call. The main process checks every message (approvals.js).
 
 const { contextBridge, ipcRenderer } = require("electron");
 

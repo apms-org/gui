@@ -1,17 +1,5 @@
 "use strict";
 
-// The pm command for the shell, the way VS Code installs `code`: a symlink at
-// /usr/local/bin/pm that points at the pm bundled inside APM.app, so the
-// terminal and the app always run the same engine at the same version.
-//
-// status() looks at the pm a terminal actually runs and sorts it into one
-// state: missing (offer install), current (nothing to do), outdated (offer
-// update, which points that pm at the app's copy in place), homebrew (older,
-// but Homebrew owns it, so say how to upgrade it there) or newer (update APM).
-//
-// Everything that touches the system (fs, exec, platform, the link location)
-// can be passed in, so tests run against a temp folder.
-
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
@@ -31,7 +19,7 @@ function shellQuote(s) {
   return "'" + String(s).replace(/'/g, "'\\''") + "'";
 }
 
-// A double quoted AppleScript string literal.
+
 function appleScriptString(s) {
   return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
@@ -61,7 +49,7 @@ function defaultPathDirs(env, platform) {
 
 const SEMVER = /(\d+)\.(\d+)\.(\d+)/;
 
-// -1, 0 or 1, comparing the first x.y.z in each string.
+
 function compareVersions(a, b) {
   const x = SEMVER.exec(String(a || ""));
   const y = SEMVER.exec(String(b || ""));
@@ -147,8 +135,7 @@ class CliInstaller {
     return null;
   }
 
-  // The pm a terminal would run. An app opened from Finder gets launchd's short
-  // PATH, so ask the login shell, and scan pathDirs if that fails.
+
   async whichPm() {
     if (this.shell) {
       try {
@@ -165,8 +152,6 @@ class CliInstaller {
     return null;
   }
 
-  // The version a pm reports: `pm --version` from 12.0.0 on; older ones print
-  // it in `pm info`. null when neither says.
   async versionOf(p) {
     if (this.readVersion) return this.readVersion(p);
     for (const args of [["--version"], ["info"]]) {
@@ -253,10 +238,7 @@ class CliInstaller {
     return this.status();
   }
 
-  // Brings an older pm up to the app's version by pointing it at the app's
-  // copy where it already is, so PATH order and any vault.dat beside it stay
-  // as they were. A plain binary is kept as <path>.old. Homebrew's pm is left
-  // to Homebrew.
+
   async update() {
     this.requireSupported();
     const st = await this.status();
@@ -284,7 +266,7 @@ class CliInstaller {
   }
 }
 
-// APM.app/Contents/Resources/bin/pm -> APM.app
+
 function bundleRootFor(resourcesPath) {
   return resourcesPath ? path.resolve(resourcesPath, "..", "..") : null;
 }

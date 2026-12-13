@@ -90,7 +90,7 @@ export function Detail({ item: it }) {
         <div className="detail-actions nodrag">
           <A.IconButton icon="star" label={it.fav ? "Remove from favorites" : "Add to favorites"} filled={it.fav} active={it.fav} onClick={() => act.favItems([it.id], !it.fav)} />
           <A.IconButton icon="history" label="Version history" active={tab === "versions"} onClick={() => setTab(tab === "versions" ? "item" : "versions")} />
-          <A.IconButton icon="activity" label="Details and activity" active={tab === "meta"} onClick={() => setTab(tab === "meta" ? "item" : "meta")} />
+          <A.IconButton icon="info" label="Details" active={tab === "meta"} onClick={() => setTab(tab === "meta" ? "item" : "meta")} />
           <span className="bar-gap" />
           <A.Button variant="secondary" size="sm" icon="pencil" onClick={() => ui.edit(it.id)} disabled={ro}>Edit</A.Button>
           <A.Menu align="end" width={250} trigger={<A.IconButton icon="ellipsis" label="More actions" tip={false} />} items={itemMenu(it, disk)} />
@@ -150,7 +150,7 @@ function PasskeyRows({ it }) {
       <A.IconButton icon="pencil" label="Rename passkey" onClick={() => { setEditing(p.id); setLabel(p.label || ""); }} />
       <A.IconButton icon="trash-2" label="Remove passkey" onClick={() => ui.open("confirm", { title: "Remove this passkey?", description: "You will no longer be able to sign in to " + p.rpId + " with it. Removing it here does not remove it from the website's account settings.", icon: "fingerprint", tone: "danger", confirm: "Remove passkey", onConfirm: async () => { const r = await act.passkeyRemove(p.credentialId); if (r.ok) ui.toast({ title: "Passkey removed" }); } })} />
     </>}>
-      <span className="pkrow-meta">{p.rpId} · {p.lastUsedAt ? "used " + U.agoLong(p.lastUsedAt) : "never used"} · {U.n(p.signCount || 0, "sign-in")}</span>
+      <span className="pkrow-meta">{p.rpId} | {p.lastUsedAt ? "used " + U.agoLong(p.lastUsedAt) : "never used"} | {U.n(p.signCount || 0, "sign-in")}</span>
     </A.SecretField>
   ));
 }
@@ -173,31 +173,40 @@ function diffVal(x) {
 
 function diffKeys(a, b) { const ks = new Set(Object.keys(a || {}).concat(Object.keys(b || {}))); return Array.from(ks).filter((k) => JSON.stringify((a || {})[k]) !== JSON.stringify((b || {})[k])); }
 
+function listOf(words) { return words.length < 2 ? words.join("") : words.slice(0, -1).join(", ") + " and " + words[words.length - 1]; }
+
 function Versions({ it }) {
   const t = getType(it.type);
-  const vs = it.versions || [];
-  const labelOf = (k) => (t.fields.find((x) => x.key === k) || { label: k }).label;
+  const [open, setOpen] = React.useState(null);
+  const defOf = (k) => t.fields.find((x) => x.key === k) || { label: k };
+  const rows = (it.versions || []).map((v, i) => ({ v, i, prev: i === 0 ? it.f : it.versions[i - 1].f })).map((r) => Object.assign(r, { changed: diffKeys(r.v.f, r.prev) })).filter((r) => r.changed.length);
+  const restore = (i) => ui.open("confirm", { title: "Restore this version?", description: "The current values become a new version, so you can undo this too.", icon: "rotate-ccw", confirm: "Restore version", onConfirm: async () => { const r = await act.restoreVersion(it.id, i); if (r.ok) { setOpen(null); ui.toast({ title: "Version restored" }); } } });
   return (
     <div className="section">
-      <A.SectionHeading title="Version history" aside="Kept inside the item. Whole-vault history lives in History." />
+      <A.SectionHeading title="Version history" />
       <A.Timeline>
-        <A.TimelineItem current title="Current version" meta={it.modified ? U.dateTime(it.modified) : "Now"} aside={<A.Badge size="sm">Now</A.Badge>} />
-        {vs.length === 0 && <A.TimelineItem meta="No earlier versions. APM keeps up to 20 per item." />}
-        {vs.map((v, i) => { const prev = i === 0 ? it.f : vs[i - 1].f; const changed = diffKeys(v.f, prev); return (
-          <A.TimelineItem key={i} title={U.dateTime(v.ts)} meta={changed.length ? "Changed " + changed.map(labelOf).join(", ").toLowerCase() : "No field changes"}
-            aside={<A.Button size="sm" variant="ghost" icon="rotate-ccw" onClick={() => ui.open("confirm", { title: "Restore this version?", description: "The current values become a new version, so you can undo this too.", icon: "rotate-ccw", confirm: "Restore version", onConfirm: async () => { const r = await act.restoreVersion(it.id, i); if (r.ok) ui.toast({ title: "Version restored" }); } })}>Restore</A.Button>}>
-            {changed.slice(0, 3).map((k) => { const secret = isSecretKind((t.fields.find((x) => x.key === k) || {}).kind); return <A.DiffRow key={k} label={labelOf(k)} from={secret ? "••••••" : diffVal(v.f[k])} to={secret ? "••••••" : diffVal(prev[k])} />; })}
-          </A.TimelineItem>
-        ); })}
+        <A.TimelineItem current title="Current version" aside={it.modified ? <span className="muted small">{U.dateTime(it.modified)}</span> : null} />
+        {rows.length === 0 && <A.TimelineItem meta="No earlier versions yet. APM keeps up to 20 per item." />}
+        {rows.map(({ v, i, prev, changed }) => {
+          const labels = changed.map((k) => defOf(k).label);
+          return (
+            <A.TimelineItem key={i} open={open === i} onToggle={() => setOpen(open === i ? null : i)}
+              summary={<><span className="grow">{listOf(labels)} changed</span><span className="muted small">{U.dateTime(v.ts)}</span></>}
+              actions={<A.Button size="sm" icon="rotate-ccw" onClick={() => restore(i)}>Restore this version</A.Button>}>
+              <A.KeyValueList>
+                {changed.map((k) => <A.KeyValue key={k} label={defOf(k).label}>{isSecretKind(defOf(k).kind) ? "Replaced" : diffVal(v.f[k]) + " \u2192 " + diffVal(prev[k])}</A.KeyValue>)}
+              </A.KeyValueList>
+            </A.TimelineItem>
+          );
+        })}
       </A.Timeline>
     </div>
   );
 }
 
 function Meta({ it, trust }) {
-  const disk = useStore((s) => s.disk);
   const since = it.rotated || it.created;
-  const events = disk.history.filter((h) => h.identifier === titleOf(it) && h.category === it.type).slice(0, 12);
+  const days = since ? Math.floor((Date.now() - since) / 86400000) : 0;
   return (
     <>
       {trust && <div className="section">
@@ -211,23 +220,14 @@ function Meta({ it, trust }) {
       <div className="section">
         <A.SectionHeading title="Details" />
         <A.FieldGroup>
-          <A.SettingRow title="Privilege" description="How much damage this secret could do. Root and admin lower the trust score.">
-            <A.Select size="sm" value={it.privilege || "none"} onChange={(v) => act.patchMeta(it.id, { privilege: v === "none" ? "" : v }, "Set privilege on " + titleOf(it))} options={[{ value: "none", label: "Normal" }, { value: "elevated", label: "Elevated" }, { value: "admin", label: "Admin" }, { value: "root", label: "Root" }, { value: "critical", label: "Critical" }]} />
-          </A.SettingRow>
-          <A.SettingRow title="Exposed" description="Mark a secret you know leaked. Watchtower flags it and its trust score drops until you change it.">
-            <A.Switch checked={!!it.exposed} onChange={(v) => wt.markExposed(it.id, v)} label="Exposed" />
-          </A.SettingRow>
-          <A.SecretField label="Space" icon="layers" copyable={false} value={<SpaceChip name={it.space} disk={disk} />} />
-          <A.SecretField label="Created" icon="calendar" copyable={false} value={(it.created ? U.dateTime(it.created) : "Before APM tracked it") + " by " + (byAi(it) ? "an AI client" : "you")} />
-          <A.SecretField label="Last used" icon="clock" copyable={false} value={(it.used ? U.agoLong(it.used) : "Never") + " · " + it.uses + " time" + (it.uses === 1 ? "" : "s")} />
-          <A.SecretField label="Last rotated" icon="history" copyable={false} value={since ? U.date(since) + " · " + U.n(Math.max(0, Math.floor((Date.now() - since) / 86400000)), "day") : "Unknown"} />
-          <A.SecretField label="Category key" icon="tag" mono value={it.type + "|" + titleOf(it) + "|" + (it.space || "default")} />
+          <A.SecretField label="Privilege" icon="shield" hint="How much access it grants. Admin and root lower the trust score." copyable={false} pinned extra={
+            <A.Select size="sm" value={it.privilege || "none"} onChange={(v) => act.patchMeta(it.id, { privilege: v === "none" ? "" : v }, "Set privilege on " + titleOf(it))} options={[{ value: "none", label: "Normal" }, { value: "elevated", label: "Elevated" }, { value: "admin", label: "Admin" }, { value: "root", label: "Root" }, { value: "critical", label: "Critical" }]} />} />
+          <A.SecretField label="Exposed" icon="triangle-alert" hint="Mark it if you know it leaked. Its trust score drops until you change it." copyable={false} pinned extra={<A.Switch checked={!!it.exposed} onChange={(v) => wt.markExposed(it.id, v)} label="Exposed" />} />
+          <A.SecretField label="Created" icon="calendar" copyable={false} value={it.created ? U.dateTime(it.created) + " by " + (byAi(it) ? "an AI client" : "you") : "Not recorded"} />
+          <A.SecretField label="Last used" icon="clock" copyable={false} value={it.used ? U.agoLong(it.used) + " · " + U.n(it.uses, "time") : "Never"} />
+          <A.SecretField label="Last rotated" icon="history" copyable={false} value={since ? U.date(since) + (days > 0 ? " · " + U.n(days, "day") + " ago" : "") : "Not recorded"} />
           <A.SecretField label="Item ID" icon="hash" mono value={it.id} />
         </A.FieldGroup>
-      </div>
-      <div className="section">
-        <A.SectionHeading title="Activity" aside="From the signed in-vault history" />
-        <A.Table className="activity">{events.map((e, i) => <A.TableRow key={i}><A.Badge size="sm" tone={e.action === "DEL" ? "danger" : e.action === "ADD" ? "success" : "neutral"}>{e.action}</A.Badge><span>{e.action === "GET" ? "Viewed or copied" : e.action === "ADD" ? "Added" : e.action === "DEL" ? "Deleted" : e.action === "MERGE" ? "Merged" : "Edited"}</span><span className="muted">{U.dateTime(e.ts)}</span><A.Icon name="check-check" size={13} className="verified-ic" /></A.TableRow>)}</A.Table>
       </div>
     </>
   );
@@ -283,14 +283,13 @@ function EditItem({ it }) {
         <div className="detail-body edit-body">
           <A.ItemHero icon={<A.ItemIcon name={f[t.titleKey] || t.label} size="lg" icon={it.type === "password" ? undefined : t.icon} src={iconFor(it)} />}
             title={<input className="title-input" value={f[t.titleKey] || ""} onChange={(e) => setF({ ...f, [t.titleKey]: e.target.value })} placeholder={t.label + " name"} aria-label="Name" autoFocus={!focus} />}
-            badges={<A.Badge icon={t.icon}>{t.label}</A.Badge>} />
+            badges={<A.Badge icon={t.icon}>{t.label}</A.Badge>} stacked />
           <div className="edit-grid">
             {t.fields.filter((x) => x.key !== t.titleKey).map((x) => <FieldEdit key={x.key} def={x} value={f[x.key]} onChange={(v) => setF({ ...f, [x.key]: v })} generate={!!(focus && focus.generate && focus.field === x.key)} />)}
             <A.Select label="Space" icon="layers" value={space} onChange={setSpace} options={[{ value: "", label: "Default" }].concat(disk.spaces.map((s) => ({ value: s.name, label: s.name })))} />
           </div>
           {it.type === "password" && <EditPasskeys it={it} />}
           {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
-          <p className="help">Saving keeps the current values as a version you can restore. Press {K.kbd("save", store.get().prefs.keys) && <><A.Kbd keys={K.kbd("save", store.get().prefs.keys)} /> to save, </>}<A.Kbd keys={K.kbd("cancel-edit")} /> to cancel.</p>
         </div>
       </div>
     </section>

@@ -56,4 +56,19 @@ function sync(dir) {
   console.log("synced design system " + version + " from " + dir + " into " + path.relative(root, vendorDir));
 }
 
+const WATCHED = new Set(FILES.map(([from]) => from));
+
+// Syncs now if stale, then again whenever a synced file changes in the design system.
+export function watchSource(dir = sourceDir()) {
+  if (!isDesignSystem(dir)) return false;
+  let timer = null;
+  const run = () => { clearTimeout(timer); timer = setTimeout(() => { if (outOfDate(dir).length) sync(dir); }, 200); };
+  fs.watch(dir, { recursive: true }, (_e, file) => {
+    const f = String(file).split(path.sep).join("/");
+    if (WATCHED.has(f) || f.startsWith("fonts/")) run();
+  });
+  run();
+  return true;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) sync(sourceDir());

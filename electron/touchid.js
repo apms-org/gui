@@ -1,15 +1,5 @@
 "use strict";
 
-// Touch ID for the desktop app. pm asks for a fingerprint with a
-// touchid.prompt event and waits for touchid.reply, so the check runs here,
-// in APM, rather than in osascript.
-//
-// On the lock screen the check runs inline: native/touchid.mm embeds macOS's
-// own Touch ID glyph over the lock screen's button and no system dialog
-// appears, the way the macOS lock screen works. Without the module, or when
-// the lock screen is not showing (the browser extension asking to unlock),
-// the system dialog names APM.
-
 const path = require("node:path");
 const electron = require("electron");
 
@@ -51,12 +41,12 @@ class TouchId {
     this.active = null;
   }
 
-  // Whether the lock screen can run Touch ID inline right now.
+  
   get inline() {
     try { return !!(this.native && this.native.available()); } catch (err) { return false; }
   }
 
-  // The lock screen reports where its Touch ID glyph goes, in CSS pixels.
+  // The lock screen reports where its Touch ID glyph goes.
   setSlot(slot) {
     this.slot = validSlot(slot);
     if (!this.active || !this.active.inline) return;
@@ -78,9 +68,6 @@ class TouchId {
     if (this.active) this.cancelInline();
     const win = this.window();
     if (data.inline && this.inline) {
-      // The lock screen arms Touch ID on its own, so it must never surface a
-      // dialog: without focus or a place for the glyph it just stands down
-      // and re-arms when the window is focused again.
       if (!this.slot || !win || win.isDestroyed() || !win.isFocused()) {
         this.answer(id, { ok: false, code: "cancelled" });
         return;
@@ -119,9 +106,6 @@ class TouchId {
     Promise.resolve(this.reply(Object.assign({ id }, res))).catch(() => {});
   }
 
-  // Stops an inline check: the window lost focus, the password was typed, or
-  // the lock screen went away. pm hears "cancelled". A system dialog cannot be
-  // taken back, so it is left to finish.
   cancelInline(id) {
     if (!this.active || !this.active.inline) return;
     if (id !== undefined && this.active.id !== id) return;
