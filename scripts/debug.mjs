@@ -1,4 +1,4 @@
-// npm run debug: the app in your browser, with everything for working on it.
+// pnpm debug: the app in your browser, with everything for working on it.
 //
 // - React development build: full error messages, component names in React
 //   DevTools, and its "Open in editor" button (set the editor URL in React
@@ -7,7 +7,7 @@
 //   synced into the app on save. The page reloads itself after either.
 // - pm is built first, and the vault lives in a throwaway sandbox that Ctrl+C
 //   deletes. Pass --dir to keep one instead. Any web-bridge flag passes
-//   through, for example npm run debug -- --dir ~/apm-web --port 4500 --mock-sync.
+//   through, for example pnpm debug --dir ~/apm-web --port 4500 --mock-sync.
 //
 // Ctrl+C stops everything.
 

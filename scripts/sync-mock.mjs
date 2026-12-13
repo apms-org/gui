@@ -1,7 +1,7 @@
 import { createMediaMock } from "./media-mock.mjs";
 
 // A stand-in for pm's APM Sync methods (server/api/PROTOCOL.md, "Desktop RPC")
-// for `npm run web -- --mock-sync`, so every account and device state can be
+// for `pnpm web --mock-sync`, so every account and device state can be
 // tried before the engine has them. Nothing here talks to a server.
 //
 // Drive it with POST /test/sync {action, ...}:

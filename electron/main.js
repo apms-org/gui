@@ -426,7 +426,7 @@ function lockDownSession() {
   ses.setPermissionCheckHandler(() => false);
 }
 
-// build/icon-dev.png is AppIcon.icon rendered by `npm run icon:dev`.
+// build/icon-dev.png is AppIcon.icon rendered by `pnpm icon:dev`.
 function devIcon() {
   const rendered = path.join(__dirname, "..", "build", "icon-dev.png");
   return fs.existsSync(rendered) ? rendered : path.join(__dirname, "..", "build", "icon.png");

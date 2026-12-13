@@ -9,11 +9,11 @@ const src = path.join(root, "renderer");
 const dist = path.join(root, "dist");
 const ds = vendorDir;
 if (!fs.existsSync(path.join(ds, "bundle.js"))) {
-  console.error("The vendored design system is missing from " + ds + ". Restore it from git, or run npm run ds:sync with the design system next to GUI.");
+  console.error("The vendored design system is missing from " + ds + ". Restore it from git, or run pnpm ds:sync with the design system next to GUI.");
   process.exit(1);
 }
 const stale = outOfDate(sourceDir());
-if (stale.length) console.log("note: " + sourceDir() + " has changes not synced into the app (" + stale.slice(0, 3).join(", ") + (stale.length > 3 ? ", ..." : "") + "). Run npm run ds:sync to take them.");
+if (stale.length) console.log("note: " + sourceDir() + " has changes not synced into the app (" + stale.slice(0, 3).join(", ") + (stale.length > 3 ? ", ..." : "") + "). Run pnpm ds:sync to take them.");
 const watching = process.argv.includes("--watch");
 // --debug: React development build, and JSX tagged with its source file so React DevTools can open it in an editor.
 const debug = process.argv.includes("--debug");

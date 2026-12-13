@@ -24,7 +24,7 @@ afterPack: scripts/after-pack.cjs
 
 mac:
   category: public.app-category.productivity
-  # Inline Touch ID for the lock screen, built by npm run build:native.
+  # Inline Touch ID for the lock screen, built by pnpm build:native.
   extraResources:
     - from: native/build
       to: native

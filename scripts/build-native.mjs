@@ -2,7 +2,7 @@
 // (arm64 + x86_64) Node-API module that puts the Touch ID check inline on the
 // lock screen. macOS only; elsewhere this does nothing.
 //
-// --optional  warn instead of failing (npm run dev). The app then falls back
+// --optional  warn instead of failing (pnpm dev). The app then falls back
 //             to the system Touch ID dialog, which still names APM.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

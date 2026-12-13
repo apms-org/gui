@@ -1,4 +1,4 @@
-// npm run dev:watch: runs the app and keeps it current while you edit.
+// pnpm dev:watch: runs the app and keeps it current while you edit.
 //
 // - renderer/ and the design system: rebuilt on save, and the open windows
 //   reload (through Chrome DevTools Protocol on a loopback port).
@@ -6,7 +6,7 @@
 // - ../CLI (*.go): pm is rebuilt, then the app restarts.
 // - native/touchid.mm: the Touch ID module is rebuilt, then the app restarts.
 //
-// --debug (npm run dev): also the React development build, and ../design-system
+// --debug (pnpm dev): also the React development build, and ../design-system
 // synced into the app on save.
 //
 // The vault locks when the app restarts, like any relaunch. Ctrl+C stops everything.

@@ -69,7 +69,7 @@ function broadcast(event, data) {
 }
 
 backend.on("event", (event, data) => broadcast(event, data));
-// --live (npm run debug): reload open pages whenever dist/ changes.
+// --live (pnpm debug): reload open pages whenever dist/ changes.
 if (flag("live")) {
   let timer = null;
   fs.mkdirSync(dist, { recursive: true });
@@ -305,8 +305,8 @@ function shutdown() {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-if (!fs.existsSync(path.join(dist, "index.html"))) console.error("dist/index.html is missing. Run npm run build first.");
-if (!pmPath) console.error("The pm binary was not found. Run npm run build:backend or set APM_PM_PATH.");
+if (!fs.existsSync(path.join(dist, "index.html"))) console.error("dist/index.html is missing. Run pnpm build first.");
+if (!pmPath) console.error("The pm binary was not found. Run pnpm build:backend or set APM_PM_PATH.");
 backend.start();
 server.listen(port, "127.0.0.1", () => {
   console.log("APM web bridge on http://127.0.0.1:" + port);

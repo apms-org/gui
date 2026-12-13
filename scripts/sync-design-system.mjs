@@ -52,7 +52,7 @@ function sync(dir) {
   for (const f of fonts(dir)) fs.copyFileSync(path.join(dir, "fonts", f), path.join(vendorDir, "fonts", f));
   let version = "unknown";
   try { version = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).version; } catch (e) {}
-  fs.writeFileSync(path.join(vendorDir, "SOURCE.md"), "# Vendored design system\n\nCopied from the APM design system " + version + " by `npm run ds:sync`. Do not edit these files here. Change them in the design system, then run `npm run ds:sync` again.\n");
+  fs.writeFileSync(path.join(vendorDir, "SOURCE.md"), "# Vendored design system\n\nCopied from the APM design system " + version + " by `pnpm ds:sync`. Do not edit these files here. Change them in the design system, then run `pnpm ds:sync` again.\n");
   console.log("synced design system " + version + " from " + dir + " into " + path.relative(root, vendorDir));
 }
 

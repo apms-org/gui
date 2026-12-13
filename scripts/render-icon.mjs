@@ -1,4 +1,4 @@
-// Renders build/AppIcon.icon into build/icon-dev.png for `npm run dev`.
+// Renders build/AppIcon.icon into build/icon-dev.png for `pnpm dev`.
 //
 // A packaged APM.app carries the icon as Assets.car, and macOS 26+ draws the
 // glass, the shadow and the Default, Dark, Clear and Tinted styles itself. In

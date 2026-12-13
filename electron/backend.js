@@ -62,7 +62,7 @@ class Backend extends EventEmitter {
 
   spawnChild() {
     if (!this.command) {
-      this.emitExit({ code: null, signal: null, reason: "missing", message: "The pm binary was not found. Build it with npm run build:backend or set APM_PM_PATH." });
+      this.emitExit({ code: null, signal: null, reason: "missing", message: "The pm binary was not found. Build it with pnpm build:backend or set APM_PM_PATH." });
       return;
     }
     const generation = ++this.generation;

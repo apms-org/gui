@@ -221,7 +221,7 @@ export const A = {};
 const ASKS = { connect: " wants to use your vault", add_entry: " is asking to add an item", delete_entry: " is asking to delete an item", get_entry: " wants to read an item", decrypt_entry: " wants to read an item", get_totp: " wants a 2FA code", search_vault: " wants to search your vault" };
 
 A.boot = async () => {
-  if (!api) { S.phase = "fatal"; S.fatal = "The APM backend bridge is missing. Start the app with npm run dev."; emit(); return; }
+  if (!api) { S.phase = "fatal"; S.fatal = "The APM backend bridge is missing. Start the app with pnpm dev."; emit(); return; }
   try {
     S.info = await api.app.info().catch(() => null);
     try { S.hello = await api.call("app.hello", {}); } catch (e) { S.hello = null; }

@@ -1,5 +1,5 @@
 // A stand-in for pm's Vault methods (media.*, see the shared contract's
-// "Desktop RPC") for `npm run web -- --mock-sync`, so the Vault screen can be
+// "Desktop RPC") for `pnpm web --mock-sync`, so the Vault screen can be
 // tried before the engine has them. Files live in memory, unencrypted.
 //
 // It starts with a few sample pictures (bright and dark), a short tone, a

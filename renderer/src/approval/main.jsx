@@ -427,5 +427,5 @@ function App() {
   );
 }
 
-if (!A || !A.ApprovalSheet || !A.TouchIdGlyph) console.error("The design system bundle has no ApprovalSheet or TouchIdGlyph. Run npm run ds:sync.");
+if (!A || !A.ApprovalSheet || !A.TouchIdGlyph) console.error("The design system bundle has no ApprovalSheet or TouchIdGlyph. Run pnpm ds:sync.");
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);
