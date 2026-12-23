@@ -4,7 +4,7 @@
   "version": "12.0.0",
   "description": "APM desktop app. A native window around the pm vault engine.",
   "private": true,
-  "author": "aaravmaloo",
+  "author": "aaravmaloo <aaravmaloo06@gmail.com>",
   "main": "electron/main.js",
   "scripts": {
     "build": "node scripts/build-renderer.mjs",
