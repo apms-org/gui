@@ -17,9 +17,9 @@ const KEYS=[
 ];
 
 const PRESETS=[
-  {id:"dark",name:"Dark",desc:"APM default. Near-black, ink-first.",base:"dark",c:{bg:"#09090b",s2:"#0e0e11",s3:"#131316",s4:"#1b1b1f",b1:"#1f1f24",t1:"#ededf0",t2:"#a1a1ab",accent:"#5b8dff"},native:true},
-  {id:"light",name:"Light",desc:"APM default. White paper, ink type.",base:"light",c:{bg:"#ffffff",s2:"#f9f9fa",s3:"#ffffff",s4:"#f1f1f4",b1:"#e7e7eb",t1:"#111113",t2:"#5b5b65",accent:"#1d5cf5"},native:true},
-  {id:"midnight",name:"Midnight",desc:"True black with a systemGray ramp.",base:"dark",c:{bg:"#000000",s2:"#0c0c0e",s3:"#161618",s4:"#1f1f22",b1:"#232326",t1:"#f5f5f7",t2:"#a1a1a6",accent:"#0a84ff"}},
+  {id:"dark",name:"Dark",desc:"APM default. Near-black, ink-first.",base:"dark",c:{bg:"#09090b",s2:"#0e0e11",s3:"#131316",s4:"#1b1b1f",b1:"#1f1f24",t1:"#ededf0",t2:"#a1a1ab",accent:"#ededf0"},native:true},
+  {id:"light",name:"Light",desc:"APM default. White paper, ink type.",base:"light",c:{bg:"#ffffff",s2:"#f9f9fa",s3:"#ffffff",s4:"#f1f1f4",b1:"#e7e7eb",t1:"#111113",t2:"#5b5b65",accent:"#111113"},native:true},
+  {id:"midnight",name:"Midnight",desc:"True black with a systemGray ramp.",base:"dark",c:{bg:"#000000",s2:"#0c0c0e",s3:"#161618",s4:"#1f1f22",b1:"#232326",t1:"#f5f5f7",t2:"#a1a1a6",accent:"#e5e5ea"}},
   {id:"graphite",name:"Graphite",desc:"Cool slate grays, quiet violet accent.",base:"dark",c:{bg:"#0f1115",s2:"#13151a",s3:"#181b21",s4:"#20232b",b1:"#252932",t1:"#e6e8ee",t2:"#9ba2af",accent:"#8b93ff"}},
   {id:"nord",name:"Nord",desc:"Arctic polar night, frosted blue.",base:"dark",c:{bg:"#2e3440",s2:"#2a2f3a",s3:"#3b4252",s4:"#434c5e",b1:"#3b4252",t1:"#eceff4",t2:"#b7bfcc",accent:"#88c0d0"}},
   {id:"catppuccin",name:"Catppuccin",desc:"Mocha pastels on a soft base.",base:"dark",c:{bg:"#1e1e2e",s2:"#181825",s3:"#24243a",s4:"#313244",b1:"#313244",t1:"#cdd6f4",t2:"#a6adc8",accent:"#cba6f7"}},

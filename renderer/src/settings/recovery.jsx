@@ -94,7 +94,7 @@ function EmailDialog({ onClose }) {
       <div className="stack-12">
         <div className="reckey-big">{key.split("-").map((g, i) => <span key={i}>{g}</span>)}</div>
         <div className="row-gap-8">
-          <A.Button size="sm" icon="copy" onClick={() => { act.copyValue(key, 60); ui.toast({ title: "Copied recovery key", tone: "neutral", icon: "copy" }); }}>Copy</A.Button>
+          <A.Button size="sm" icon="copy" onClick={() => { act.copyValue(key); ui.toast({ title: "Copied recovery key", tone: "neutral", icon: "copy" }); }}>Copy</A.Button>
           <A.Button size="sm" icon="file-down" onClick={() => saveFile("apm-recovery-key.txt", "APM recovery key\n" + disk.meta.name + "\nCreated " + new Date().toISOString() + "\n\n" + key + "\n", "text/plain")}>Save as .txt</A.Button>
         </div>
         {disk.recovery.quorum && <A.Callout tone="warning" title="Trustee shares were reset">They were split from the old key. Set them up again in Recovery.</A.Callout>}
@@ -131,7 +131,7 @@ function KeyDialog({ onClose }) {
         <div className="stack-12">
           <div className="reckey-big">{key.split("-").map((g, i) => <span key={i}>{g}</span>)}</div>
           <div className="row-gap-8">
-            <A.Button size="sm" icon="copy" onClick={() => { act.copyValue(key, 60); ui.toast({ title: "Copied recovery key", tone: "neutral", icon: "copy" }); }}>Copy</A.Button>
+            <A.Button size="sm" icon="copy" onClick={() => { act.copyValue(key); ui.toast({ title: "Copied recovery key", tone: "neutral", icon: "copy" }); }}>Copy</A.Button>
             <A.Button size="sm" icon="file-down" onClick={() => saveFile("apm-recovery-key.txt", "APM recovery key\n" + disk.meta.name + "\nCreated " + new Date().toISOString() + "\n\n" + key + "\n", "text/plain")}>Save as .txt</A.Button>
           </div>
         </div>
@@ -156,7 +156,7 @@ function CodesDialog({ onClose }) {
         <div className="stack-12">
           <div className="codes-grid">{codes.map((c, i) => <div key={c} className="code-cell"><span className="code-n">{i + 1}</span><span className="mono">{c}</span></div>)}</div>
           <div className="row-gap-8">
-            <A.Button size="sm" icon="copy" onClick={() => { act.copyValue(codes.join("\n"), 60); ui.toast({ title: "Copied " + codes.length + " codes", tone: "neutral", icon: "copy" }); }}>Copy all</A.Button>
+            <A.Button size="sm" icon="copy" onClick={() => { act.copyValue(codes.join("\n")); ui.toast({ title: "Copied " + codes.length + " codes", tone: "neutral", icon: "copy" }); }}>Copy all</A.Button>
             <A.Button size="sm" icon="file-down" onClick={() => saveFile("apm-recovery-codes.txt", text, "text/plain")}>Save as .txt</A.Button>
           </div>
         </div>
@@ -226,7 +226,7 @@ function QuorumDialog({ onClose }) {
             <div key={s} className="share">
               <input className="share-name" placeholder={"Trustee " + (i + 1)} value={names[i]} onChange={(e) => { const n = names.slice(); n[i] = e.target.value; setNames(n); }} aria-label={"Trustee " + (i + 1) + " name"} />
               <span className="mono share-val">{s.slice(0, 18)}…</span>
-              <A.IconButton icon="copy" label="Copy share" size="xs" onClick={() => { act.copyValue(s, 60); ui.toast({ title: "Copied share " + (i + 1), tone: "neutral", icon: "copy" }); }} />
+              <A.IconButton icon="copy" label="Copy share" size="xs" onClick={() => { act.copyValue(s); ui.toast({ title: "Copied share " + (i + 1), tone: "neutral", icon: "copy" }); }} />
             </div>
           ))}
         </div>

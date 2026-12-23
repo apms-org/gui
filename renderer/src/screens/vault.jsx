@@ -244,13 +244,14 @@ export function TypeNav({ filter, disk, space, onPick, collapsed, onToggle }) {
   const within = (i) => space === "all" || (i.space || "") === space;
   const counts = {}; disk.items.filter(within).forEach((i) => { counts[i.type] = (counts[i.type] || 0) + 1; });
   const present = TYPES.filter((t) => counts[t.id]);
-  const shown = collapsed ? present.slice(0, 9) : TYPES;
+  const all = TYPES.filter((t) => !t.retired || counts[t.id]);
+  const shown = collapsed ? present.slice(0, 9) : all;
   return (
     <>
       <A.Overline className="side-label">Types</A.Overline>
       <nav className="side-group" aria-label="Types">
         {shown.map((t) => <A.NavItem key={t.id} icon={t.icon} label={t.plural} count={counts[t.id] || 0} active={filter === "type:" + t.id} onClick={() => onPick("type:" + t.id)} className={!counts[t.id] ? "is-empty" : undefined} />)}
-        <A.NavItem icon={collapsed ? "chevron-down" : "chevron-up"} label={collapsed ? (TYPES.length - shown.length) + " more types" : "Show fewer"} className="side-more" onClick={onToggle} />
+        <A.NavItem icon={collapsed ? "chevron-down" : "chevron-up"} label={collapsed ? (all.length - shown.length) + " more types" : "Show fewer"} className="side-more" onClick={onToggle} />
       </nav>
     </>
   );

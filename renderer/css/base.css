@@ -63,8 +63,6 @@ a:hover{text-decoration:underline;text-underline-offset:2px}
 
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 
-.choice-list{display:flex;flex-direction:column;gap:8px}
-
 .linkish{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--text);font:inherit;font-weight:500;cursor:pointer}
 .linkish:hover{text-decoration:underline;text-underline-offset:2px}
 

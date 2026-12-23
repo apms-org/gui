@@ -5,6 +5,7 @@ import { ui, openUrl } from "../lib/ui.js";
 import { SPACE_COLORS } from "../screens/spaces.jsx";
 import { Card, Head } from "./common.jsx";
 import { NoticeHint } from "./security.jsx";
+import { PmCommand } from "./pm-command.jsx";
 import * as K from "../lib/keys.js";
 import LINKS from "../../../electron/links.json";
 
@@ -29,7 +30,7 @@ export function General() {
         footer={<A.Button size="sm" variant="primary" disabled={!name.trim() || name === m.name || disk.readonly} onClick={async () => { const r = await act.meta({ name: name.trim() }); if (r.ok) ui.toast({ title: "Vault renamed" }); }}>Save</A.Button>}>
         <A.Input label="Name" value={name} onChange={(e) => setName(e.target.value)} maxLength={48} />
       </Card>
-      <Card title="Vault file" flush cli="pm loaded">
+      <Card title="Vault file" flush>
         <A.SettingRow title="Location" description={<A.Code className="path-wrap">{U.mobile ? "Inside the APM app · " + String(path || "").split("/").pop() : String(path || "").replace(/^\/Users\/[^/]+/, "~")}</A.Code>}>{!U.mobile && <A.Button size="sm" icon="folder-open" onClick={() => window.apm.shell.showItemInFolder(path)}>Show in Finder</A.Button>}</A.SettingRow>
         <A.SettingRow title="Size" description={U.n(disk.items.length, "item") + ", " + U.n(disk.spaces.length, "space") + ", " + disk.trash.length + " in Trash"}><span className="mono">{status.size ? U.bytes(status.size) : "unknown"}</span></A.SettingRow>
         <A.SettingRow title="Last changed" description={m.created ? "Created " + U.date(m.created) : "Created before APM tracked it"}><span>{m.modified || status.modified ? U.agoLong(m.modified || status.modified) : "unknown"}</span></A.SettingRow>
@@ -40,6 +41,7 @@ export function General() {
         <A.SettingRow title="Copy on click" description="Clicking a secret field copies it instead of selecting the text."><A.Switch label="Copy on click" checked={!!st.copyOnClick} onChange={(v) => act.settings({ copyOnClick: v })} /></A.SettingRow>
         <A.SettingRow title="Confirm before deleting" description="Items go to Trash either way, and stay there until you empty it."><A.Switch label="Confirm before deleting" checked={!!st.confirmDelete} onChange={(v) => act.settings({ confirmDelete: v })} /></A.SettingRow>
       </Card>
+      {!U.mobile && window.apm && window.apm.app && window.apm.app.cliStatus && <Card title="Terminal" flush><PmCommand app={window.apm.app} /></Card>}
       <Card title="Updates" cli="pm update"
         footer={<A.Button size="sm" icon="external-link" onClick={() => openUrl(LINKS.releases)}>See releases</A.Button>}>
         <div className="version-row">

@@ -25,8 +25,7 @@
       call: function (method, params) { return unwrap(native.call(method, params === undefined ? {} : params)); },
       on: function (event, cb) { return native.on(event, cb); },
       clipboard: Object.freeze({
-        write: function (text, opts) { return unwrap(native.clipboard.write(text, opts || {})); },
-        clear: function () { return unwrap(native.clipboard.clear()); }
+        write: function (text) { return unwrap(native.clipboard.write(text)); }
       }),
       dialog: Object.freeze({
         save: function (opts) { return unwrap(native.dialog.save(opts || {})); },
@@ -35,6 +34,7 @@
       files: Object.freeze({
         write: function (path, data, opts) { return unwrap(native.files.write(path, data, opts || {})); },
         read: function (path) { return unwrap(native.files.read(path)); },
+        thumbnail: native.files.thumbnail ? function (path, edge) { return unwrap(native.files.thumbnail(path, edge)); } : undefined,
         pathFor: native.files.pathFor ? function (file) { return native.files.pathFor(file); } : undefined
       }),
       shell: Object.freeze({
@@ -137,8 +137,7 @@
       };
     },
     clipboard: Object.freeze({
-      write: function (text, opts) { return nativeOp("clipboard.write", [text, opts || {}]); },
-      clear: function () { return nativeOp("clipboard.clear"); }
+      write: function (text) { return nativeOp("clipboard.write", [text]); }
     }),
     dialog: Object.freeze({
       save: function (opts) { return nativeOp("dialog.save", [opts || {}]); },

@@ -331,15 +331,15 @@ function CleanupDialog({ onClose }) {
   const list = scan || [];
   const fixable = list.filter((x) => x.fix);
   const report = list.filter((x) => !x.fix);
-  const fix = async () => { setBusy(true); const r = await act.cleanupApply(fixable.map((x) => x.id)); setBusy(false); if (r.ok) { setDone(true); ui.toast({ title: "Fixed " + (r.fixed != null ? r.fixed : fixable.length) + " issue" + (fixable.length === 1 ? "" : "s") }); } };
+  const fix = async () => { setBusy(true); const r = await act.cleanupApply(fixable.map((x) => x.id)); setBusy(false); if (r.ok) { setDone(true); ui.toast({ title: "Fixed " + U.n(r.fixed != null ? r.fixed : fixable.length, "problem") }); } };
   return (
-    <A.Dialog open onClose={onClose} size="md" icon="eraser" title="Clean up the vault" description="Looks for empty names, broken authenticators, orphaned spaces and deprecated fields. Same checks as pm cleanup."
-      footer={<><A.Button onClick={onClose}>Close</A.Button>{fixable.length > 0 && !done && <A.Button variant="primary" loading={busy} onClick={fix}>Fix {fixable.length} issue{fixable.length === 1 ? "" : "s"}</A.Button>}</>}>
+    <A.Dialog open onClose={onClose} size="md" icon="eraser" title="Clean up the vault" description="Looks for empty names, broken codes and missing spaces."
+      footer={<><A.Button onClick={onClose}>Close</A.Button>{fixable.length > 0 && !done && <A.Button variant="primary" loading={busy} onClick={fix}>Fix {U.n(fixable.length, "problem")}</A.Button>}</>}>
       {scan == null && !err && <div className="touch-wait"><A.Spinner size={16} /><span>Scanning…</span></div>}
       {err && <A.Callout tone="danger" title="Scan failed">{err}</A.Callout>}
-      {scan && (list.length === 0 ? <A.Callout tone="success" title="Nothing to clean up">No empty names, broken authenticators, missing spaces or deprecated fields.</A.Callout> : <>
-        {fixable.length > 0 && <div className="stack-8"><span className="apm-label">Can be fixed automatically</span><div className="mini-list">{fixable.map((x) => <div key={x.id} className="mini-row"><A.Icon name={done ? "circle-check" : "sparkles"} size={14} /><span>{x.title}</span><span className="muted">{x.detail}</span></div>)}</div></div>}
-        {report.length > 0 && <div className="stack-8"><span className="apm-label">Needs a decision from you</span><div className="mini-list">{report.map((x) => <div key={x.id} className="mini-row"><A.Icon name="info" size={14} /><span>{x.title}</span><span className="muted">{x.detail}</span></div>)}</div></div>}
+      {scan && (list.length === 0 ? <A.Callout tone="success" title="Nothing to clean up">No empty names, broken codes or missing spaces.</A.Callout> : <>
+        {fixable.length > 0 && <div className="stack-8"><span className="apm-label">APM can fix these</span><div className="mini-list">{fixable.map((x) => <div key={x.id} className="mini-row"><A.Icon name={done ? "circle-check" : "sparkles"} size={14} /><span>{x.title}</span></div>)}</div><span className="muted small">Items with no name or code are deleted. Items in a missing space move to Default.</span></div>}
+        {report.length > 0 && <div className="stack-8"><span className="apm-label">Check these yourself</span><div className="mini-list">{report.map((x) => <div key={x.id} className="mini-row"><A.Icon name="info" size={14} /><span>{x.title}</span></div>)}</div></div>}
       </>)}
     </A.Dialog>
   );

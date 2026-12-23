@@ -53,6 +53,21 @@ test("apm-media streams a Vault file from media.read", async (t) => {
     assert.deepEqual(calls.map((c) => c.offset), [0, media.SLICE, media.SLICE * 2]);
   });
 
+  await t.test("read-ahead starts the next slice before the reader pulls it", async () => {
+    const offsets = [];
+    const read = async (p) => {
+      offsets.push(p.offset);
+      return { data: big.subarray(p.offset, p.offset + p.length).toString("base64"), total: big.length, mime: "video/mp4" };
+    };
+    const res = await media.itemResponse({ read, id: "v", range: null });
+    const rd = res.body.getReader();
+    const first = await rd.read();
+    assert.equal(first.value.byteLength, media.SLICE);
+    assert.deepEqual(offsets, [0, media.SLICE], "slice 1 should already be in flight after slice 0 is delivered");
+    await rd.cancel();
+    assert.deepEqual(offsets, [0, media.SLICE], "cancel stops further read-ahead");
+  });
+
   await t.test("a Range answers 206 with Content-Range and only the bytes asked for", async () => {
     const { read, calls } = reader(big, "video/mp4");
     const res = await media.itemResponse({ read, id: "v", range: "bytes=" + (media.SLICE + 5) + "-" + (media.SLICE + 14) });

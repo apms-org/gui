@@ -2,6 +2,7 @@ import U from "./util.js";
 import { ui } from "./ui.js";
 import { titleOf } from "./types.js";
 import { clean as cleanKeys } from "./keys.js";
+import { thumbRatio } from "./media.js";
 
 const api = window.apm;
 const PREFS = "apm-desktop-prefs-v1";
@@ -10,9 +11,9 @@ const read = (k) => { try { const s = localStorage.getItem(k); return s ? JSON.p
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
 const DEFAULT_PREFS = { theme: "system", customThemes: [], sidebar: true, density: "comfortable", space: "all", sort: "recent", view: "vault", lastItem: null, showCli: true, receipts: true, vaults: {}, keys: {} };
-const DEFAULT_SETTINGS = { sessionTimeout: "60", inactivity: "15", lockOnSleep: true, clipboard: "30", copyOnClick: true, confirmDelete: true, showTypeIcons: true, openOnLaunch: "all", siteIcons: "on" };
+const DEFAULT_SETTINGS = { sessionTimeout: "60", inactivity: "15", lockOnSleep: true, copyOnClick: true, confirmDelete: true, showTypeIcons: true, openOnLaunch: "all", siteIcons: "on" };
 
-const freshMedia = () => ({ supported: null, loaded: false, items: [], storage: "local", usage: null, lock: { mode: "none", open: true }, progress: null });
+const freshMedia = () => ({ supported: null, loaded: false, items: [], storage: "local", usage: null, lock: { mode: "none", open: true }, progress: null, progressById: {}, uploads: [], error: "" });
 const freshSession = () => ({ unlocked: false, readonly: false, readonlyUntil: 0, unlockedAt: 0, lastActive: Date.now(), lockedAt: 0, lockReason: "" });
 
 const SAVED_PREFS = read(PREFS) || {};
@@ -552,9 +553,9 @@ A.destroy = async (confirm) => {
   return r;
 };
 
-A.copyValue = (text, clearAfter) => {
+A.copyValue = (text) => {
   const v = String(text == null ? "" : text);
-  if (api && api.clipboard) return api.clipboard.write(v, { clearAfter: Number(clearAfter) || 0 }).catch(() => {});
+  if (api && api.clipboard) return api.clipboard.write(v).catch(() => {});
   try { return navigator.clipboard.writeText(v).catch(() => {}); } catch (e) { return Promise.resolve(); }
 };
 
@@ -893,7 +894,7 @@ function accountEvents() {
 // The Vault (CONTRACT, "Desktop RPC", media.*). pm encrypts, uploads and
 // streams; the app lists, picks files and shows them. While the Vault lock is
 // closed pm lists nothing, so no names leak.
-const MEDIA_TYPES = ["photo", "video", "audio"];
+const MEDIA_TYPES = ["photo", "video", "audio", "file"];
 export function normMediaItem(m) {
   const x = m || {};
   return {
@@ -907,9 +908,13 @@ export function normMediaItem(m) {
     duration: Math.max(0, Number(x.duration) || 0),
     addedAt: parseTime(x.addedAt),
     thumb: typeof x.thumb === "string" && /^data:image\//.test(x.thumb) ? x.thumb : null,
+    // The thumbnail's width over height, 0 when it can't be read from the header.
+    ratio: thumbRatio(x.thumb),
     locked: !!x.locked,
     remote: !!x.remote,
-    space: String(x.space || "")
+    space: String(x.space || ""),
+    tags: Array.isArray(x.tags) ? x.tags.map(String) : [],
+    expiry: String(x.expiry || "")
   };
 }
 export function normMedia(r) {
@@ -924,13 +929,14 @@ export function normMedia(r) {
     lock: { mode, open: mode === "none" ? true : !!lock.open }
   };
 }
-const setMedia = (patch) => { S.media = Object.assign({}, S.media, patch); emit(); };
+export const setMedia = (patch) => { S.media = Object.assign({}, S.media, patch); emit(); };
 A.mediaList = async () => {
   if (!api || !S.session.unlocked) return S.media;
-  try { setMedia(Object.assign({ supported: true, loaded: true }, normMedia(await call("media.list")))); }
+  try { setMedia(Object.assign({ supported: true, loaded: true, error: "" }, normMedia(await call("media.list")))); }
   catch (e) {
     if (e && olderPm(e.code, e.message)) setMedia({ supported: false, loaded: true });
     else if (e && e.code === "media_locked") setMedia({ supported: true, loaded: true, items: [], lock: Object.assign({}, S.media.lock, { open: false }) });
+    else setMedia({ error: (e && e.message) || "APM couldn't read the Vault." });
   }
   return S.media;
 };
@@ -949,7 +955,23 @@ A.mediaSetLock = async (mode, opts) => {
   if (r.ok) await A.mediaList();
   return r;
 };
-A.mediaAdd = (path, o) => mediaRun("media.add", Object.assign({ path }, o || {}));
+A.mediaAdd = async (path, o) => {
+  const opts = o || {};
+  const r = await mediaRun("media.add", Object.assign({ path }, opts));
+  if (opts.id && S.media.progressById && S.media.progressById[opts.id]) {
+    const next = Object.assign({}, S.media.progressById);
+    delete next[opts.id];
+    setMedia({ progressById: next });
+  }
+  return r;
+};
+// Best-effort RAM prefetch for unlocked remote photos; ignored on older pm.
+A.mediaPrefetch = (ids) => {
+  if (!api || !S.session.unlocked || !Array.isArray(ids) || !ids.length) return Promise.resolve();
+  const clean = ids.filter((x) => typeof x === "string" && x).slice(0, 16);
+  if (!clean.length) return Promise.resolve();
+  return api.call("media.prefetch", { ids: clean }).catch(() => {});
+};
 A.mediaUnlockFile = (id, password) => mediaRun("media.unlockFile", { id, password: String(password || "") });
 A.mediaSetFilePassword = (id, password, current) => mediaRun("media.setFilePassword", Object.assign({ id, password: password ? String(password) : null }, current ? { current: String(current) } : {}));
 A.mediaRename = (id, name) => mediaRun("media.rename", { id, name: String(name || "").trim() });
@@ -962,13 +984,40 @@ A.mediaExport = async (it) => {
   return r;
 };
 
+// Several files into one folder. pm keeps each file's own name and never
+// replaces a file that is there. Files with their own password are left out:
+// they have to be opened first.
+A.mediaExportMany = async (items) => {
+  const picked = await api.dialog.open({ title: "Export " + items.length + " files to a folder", directory: true });
+  if (!picked || !picked.length) return { ok: false, cancelled: true };
+  let done = 0;
+  let failed = null;
+  let last = null;
+  for (const it of items) {
+    const r = await mediaRun("media.export", { id: it.id, dir: picked[0] });
+    if (r.ok) { done++; last = r.path; } else failed = failed || r;
+  }
+  const missed = items.length - done;
+  ui.toast(done
+    ? { title: "Exported " + U.n(done, "file"), description: missed ? U.n(missed, "file") + (failed.code === "file_locked" ? " with a password left out. Open and export those one by one." : " couldn't be exported.") : "Saved without encryption.", tone: missed ? "warning" : undefined, icon: "download", action: U.mobile || !last ? undefined : { label: "Show", onClick: () => api.shell.showItemInFolder(last) } }
+    : { title: "Nothing was exported", description: failed && failed.error, tone: "danger", icon: "triangle-alert" });
+  return { ok: done > 0 };
+};
+
 function mediaEvents() {
   let timer = null;
   api.on("media.changed", () => { clearTimeout(timer); timer = setTimeout(() => A.mediaList(), 120); });
+  api.on("media.usage", (d) => {
+    if (!d || !(Number(d.quota) > 0)) return;
+    setMedia({ usage: { used: Math.max(0, Number(d.used) || 0), quota: Number(d.quota) } });
+  });
   api.on("media.progress", (d) => {
     if (!d) return;
     const total = Math.max(0, Number(d.total) || 0);
-    setMedia({ progress: { id: String(d.id || ""), phase: d.phase === "uploading" ? "uploading" : "encrypting", done: Math.min(Math.max(0, Number(d.done) || 0), total || Infinity), total } });
+    const id = String(d.id || "");
+    const entry = { id, phase: d.phase === "uploading" ? "uploading" : "encrypting", done: Math.min(Math.max(0, Number(d.done) || 0), total || Infinity), total };
+    const progressById = id ? Object.assign({}, S.media.progressById, { [id]: entry }) : S.media.progressById;
+    setMedia({ progress: entry, progressById });
   });
   let was = null;
   listeners.add(() => { const u = S.session.unlocked; if (u === was) return; was = u; if (u) A.mediaList(); });

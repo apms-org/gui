@@ -115,13 +115,9 @@ function info() {
 }
 
 const NATIVE = {
-  "clipboard.write": (text, opts) => {
-    state.clipboard.push({ text: String(text === undefined || text === null ? "" : text), clearAfter: Number(opts && opts.clearAfter) || 0, ts: Date.now() });
+  "clipboard.write": (text) => {
+    state.clipboard.push({ text: String(text === undefined || text === null ? "" : text), ts: Date.now() });
     if (state.clipboard.length > 50) state.clipboard.shift();
-    return true;
-  },
-  "clipboard.clear": () => {
-    state.clipboard.push({ text: "", cleared: true, ts: Date.now() });
     return true;
   },
   "dialog.save": (opts) => {

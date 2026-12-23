@@ -9,6 +9,7 @@
 //   used {bytes}         pretend this much of the 500 MB is used
 //   offline {on}         APM Cloud can't be reached: media.add fails offline
 //   empty                remove every file
+//   age {days: {name: n}}  pretend a file was added n days ago
 //   reset                back to the samples
 // Passwords "wrong" fail; the Vault password is "vault".
 
@@ -54,9 +55,9 @@ function sampleVideo() {
   } catch (e) { return null; }
 }
 
-const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac", ogg: "audio/ogg" };
+const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", aac: "audio/aac", flac: "audio/flac", ogg: "audio/ogg", pdf: "application/pdf", zip: "application/zip" };
 const mimeOf = (name) => MIME[(String(name).split(".").pop() || "").toLowerCase()] || "application/octet-stream";
-const typeOf = (mime) => /^video\//.test(mime) ? "video" : /^audio\//.test(mime) ? "audio" : "photo";
+const typeOf = (mime) => /^video\//.test(mime) ? "video" : /^audio\//.test(mime) ? "audio" : /^image\//.test(mime) ? "photo" : "file";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createMediaMock({ broadcast, storage }) {
@@ -65,7 +66,7 @@ export function createMediaMock({ broadcast, storage }) {
   const video = sampleVideo();
   const add = (name, bytes, o) => {
     const mime = (o && o.mime) || mimeOf(name);
-    const it = { id: "m" + (++seq).toString(36) + Math.random().toString(16).slice(2, 8), type: typeOf(mime), name: name.replace(/\.[a-z0-9]+$/i, ""), fileName: name, mime, size: bytes.length, addedAt: new Date(Date.now() - ((o && o.ago) || 0)).toISOString(), bytes, thumb: (o && o.thumb) || null, password: (o && o.password) || null };
+    const it = { id: "m" + (++seq).toString(36) + Math.random().toString(16).slice(2, 8), type: typeOf(mime), name: name.replace(/\.[a-z0-9]+$/i, ""), fileName: name, mime, size: bytes.length, duration: (o && o.duration) || 0, addedAt: new Date(Date.now() - ((o && o.ago) || 0)).toISOString(), bytes, thumb: (o && o.thumb) || null, password: (o && o.password) || null };
     if (!it.thumb && it.type === "photo" && bytes.length < 200000) it.thumb = "data:" + mime + ";base64," + bytes.toString("base64");
     m.items.unshift(it);
     return it;
@@ -74,12 +75,13 @@ export function createMediaMock({ broadcast, storage }) {
     m = { lock: { mode: "none", open: true, password: "vault" }, items: [], opened: new Set(), used: null, offline: false };
     SAMPLES.forEach(([name, bytes, password], i) => add(name, bytes, { ago: (SAMPLES.length - i) * DAY * 3, password }));
     add("Seed phrase memo.wav", tone(), { ago: DAY * 2 });
+    add("Tax return 2025.pdf", Buffer.from("%PDF-1.4 sample"), { ago: DAY * 2 });
     if (video) add("Safe combination.mp4", video.bytes, { ago: DAY, thumb: video.thumb });
   };
   reset();
   const cloud = () => storage() === "cloud";
   const used = () => m.used != null ? m.used : m.items.reduce((n, x) => n + x.size, 0);
-  const view = (x) => ({ id: x.id, type: x.type, name: x.name, fileName: x.fileName, mime: x.mime, size: x.size, addedAt: x.addedAt, thumb: x.password ? null : x.thumb, locked: !!x.password, remote: cloud(), space: "" });
+  const view = (x) => ({ id: x.id, type: x.type, name: x.name, fileName: x.fileName, mime: x.mime, size: x.size, duration: x.duration, addedAt: x.addedAt, thumb: x.password ? null : x.thumb, locked: !!x.password, remote: cloud(), space: "" });
   const gate = () => { if (m.lock.mode !== "none" && !m.lock.open) fail("media_locked", "The Vault is locked."); };
   const find = (id) => m.items.find((x) => x.id === id) || fail("not_found", "That file is gone.");
   const changed = () => broadcast("media.changed", {});
@@ -111,7 +113,7 @@ export function createMediaMock({ broadcast, storage }) {
       for (const phase of cloud() ? ["encrypting", "uploading"] : ["encrypting"]) {
         for (let i = 0; i <= 4; i++) { broadcast("media.progress", { id, phase, done: Math.round((bytes.length * i) / 4), total: bytes.length }); await sleep(120); }
       }
-      const it = add(p.name || path.basename(String(p.path)), bytes, { mime: p.mime, thumb: p.thumb ? (/^data:/.test(p.thumb) ? p.thumb : "data:image/jpeg;base64," + p.thumb) : null, password: p.password || null });
+      const it = add(p.name || path.basename(String(p.path)), bytes, { mime: p.mime, duration: p.duration, thumb: p.thumb ? (/^data:/.test(p.thumb) ? p.thumb : "data:image/jpeg;base64," + p.thumb) : null, password: p.password || null });
       changed();
       return { id: it.id };
     },
@@ -131,7 +133,7 @@ export function createMediaMock({ broadcast, storage }) {
     },
     "media.rename": (p) => { gate(); const it = find(p.id); const n = String(p.name || "").trim(); if (!n) fail("invalid", "Give the file a name."); it.name = n; changed(); return {}; },
     "media.delete": (p) => { gate(); find(p.id); m.items = m.items.filter((x) => x.id !== p.id); changed(); return {}; },
-    "media.export": (p) => { gate(); const it = find(p.id); if (it.password && !m.opened.has(it.id)) fail("file_locked", "This file has its own password."); fs.writeFileSync(String(p.path), it.bytes, { mode: 0o600 }); return {}; }
+    "media.export": (p) => { gate(); const it = find(p.id); if (it.password && !m.opened.has(it.id)) fail("file_locked", "This file has its own password."); const to = p.dir ? path.join(String(p.dir), it.fileName) : String(p.path); fs.writeFileSync(to, it.bytes, { mode: 0o600 }); return { path: to }; }
   };
 
   const test = (body) => {
@@ -140,6 +142,7 @@ export function createMediaMock({ broadcast, storage }) {
     else if (op === "used") m.used = body.bytes == null ? null : Number(body.bytes);
     else if (op === "offline") m.offline = body.on !== false;
     else if (op === "empty") m.items = [];
+    else if (op === "age") m.items.forEach((x) => { const d = (body.days || {})[x.name]; if (d != null) x.addedAt = new Date(Date.now() - d * DAY).toISOString(); });
     else if (op === "reset") reset();
     else fail("invalid", "Unknown media test op " + op + ".");
     changed();

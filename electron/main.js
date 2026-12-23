@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, ipcMain, clipboard, dialog, Menu, shell, protocol, net, powerMonitor, nativeTheme, session, screen, Notification } = require("electron");
+const { app, BrowserWindow, ipcMain, clipboard, dialog, Menu, shell, protocol, net, powerMonitor, nativeTheme, session, screen, Notification, nativeImage } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -43,7 +43,6 @@ let lockTimer = null;
 // with it the extension bridge, keeps running after the last window closes, so
 // the main process applies the same policy until a window comes back.
 const lockWatch = { settings: {}, unlockedAt: 0, lastActive: 0, locking: false };
-let clip = { text: null, timer: null };
 const approvedWrite = new Set();
 const approvedRead = new Set();
 // pm sends touchid.reply only from here, after the fingerprint check.
@@ -170,12 +169,6 @@ function sanitizeFilters(filters) {
     .map((f) => ({ name: f.name.slice(0, 80), extensions: f.extensions.filter((x) => typeof x === "string").map((x) => x.replace(/[^A-Za-z0-9*]/g, "").slice(0, 16)) }));
 }
 
-function clearClipboardIfOurs() {
-  if (clip.timer) { clearTimeout(clip.timer); clip.timer = null; }
-  if (clip.text !== null && clipboard.readText() === clip.text) clipboard.clear();
-  clip.text = null;
-}
-
 function envelope(fn) {
   return async (...args) => {
     try {
@@ -251,24 +244,8 @@ function registerIpc() {
   ipcMain.on("apm:touchid-slot", (_e, slot) => touchId.setSlot(slot));
   ipcMain.on("apm:touchid-cancel", () => touchId.cancelInline());
 
-  ipcMain.handle("apm:clipboard-write", envelope(async (_e, text, opts) => {
-    const value = String(text === undefined || text === null ? "" : text);
-    if (clip.timer) { clearTimeout(clip.timer); clip.timer = null; }
-    clipboard.writeText(value);
-    clip.text = value;
-    const seconds = Number(opts && opts.clearAfter);
-    if (seconds > 0) {
-      clip.timer = setTimeout(() => {
-        clip.timer = null;
-        if (clip.text !== null && clipboard.readText() === clip.text) clipboard.clear();
-        clip.text = null;
-      }, Math.min(seconds, 86400) * 1000);
-    }
-    return true;
-  }));
-
-  ipcMain.handle("apm:clipboard-clear", envelope(async () => {
-    clearClipboardIfOurs();
+  ipcMain.handle("apm:clipboard-write", envelope(async (_e, text) => {
+    clipboard.writeText(String(text === undefined || text === null ? "" : text));
     return true;
   }));
 
@@ -311,6 +288,14 @@ function registerIpc() {
     const buf = Buffer.from(String(data === undefined || data === null ? "" : data), encoding);
     fs.writeFileSync(target, buf, { mode: 0o600 });
     return { path: target, size: buf.length };
+  }));
+
+  // Only the formats Chromium can't draw: everything else is made in the page.
+  ipcMain.handle("apm:files-thumbnail", envelope(async (_e, target, edge) => {
+    if (!validPath(target) || !/\.(heic|heif|tiff?)$/i.test(target)) return null;
+    const side = Math.min(1024, Math.max(64, Number(edge) || 512));
+    const img = await nativeImage.createThumbnailFromPath(target, { width: side, height: side });
+    return img.isEmpty() ? null : "data:image/jpeg;base64," + img.toJPEG(80).toString("base64");
   }));
 
   ipcMain.handle("apm:files-read", envelope(async (_e, target) => {
@@ -578,7 +563,6 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", (event) => {
     if (quitting) return;
     quitting = true;
-    clearClipboardIfOurs();
     if (approvals) approvals.dispose();
     if (signIns) signIns.dispose();
     if (idleTimer) clearInterval(idleTimer);

@@ -98,6 +98,8 @@ U.n=(c,w,pl)=>c+" "+(c===1?w:(pl||w+"s"));
 U.bytes=(n)=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
 // File sizes the way the Vault shows them: "840 KB", "4.2 MB", "212 MB", "1.3 GB".
 U.size=(n)=>{n=Math.max(0,Number(n)||0);if(n<1024)return n+" B";if(n<1048576)return Math.round(n/1024)+" KB";if(n<1073741824){const m=n/1048576;return(m<10?m.toFixed(1):String(Math.round(m)))+" MB";}return(n/1073741824).toFixed(1)+" GB";};
+// A length in seconds as "0:42" or "1:05:09".
+U.clock=(s)=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),z=(n)=>String(n).padStart(2,"0");return h?h+":"+z(m)+":"+z(s%60):m+":"+z(s%60);};
 U.mask=(s,keep)=>{const v=String(s||"");return "•••• "+v.slice(-(keep||4));};
 U.android=!!(window.apm&&window.apm.platform==="android");
 U.ios=!!(window.apm&&window.apm.platform==="ios");

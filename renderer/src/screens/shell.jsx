@@ -12,6 +12,7 @@ import { Authenticator } from "./authenticator.jsx";
 import { Watchtower } from "./watchtower.jsx";
 import { History } from "./history.jsx";
 import { Media } from "./media.jsx";
+import { MediaTray } from "./media-tray.jsx";
 import { Settings } from "../settings/settings.jsx";
 import { copied } from "./fields.jsx";
 import { linkedTotp } from "./detail.jsx";
@@ -107,7 +108,7 @@ function CommandHost({ disk, onTheme }) {
   const keys = store.get().prefs.keys;
   const openItem = (i) => { ui.go({ view: "vault", filter: "all" }); ui.query(""); ui.select(i.id); };
   const items = disk.items.slice().sort((a, b) => (b.fav - a.fav) || (b.used - a.used)).map((i) => ({ id: i.id, label: titleOf(i), hint: subOf(i) || getType(i.type).label, keywords: getType(i.type).label + " " + (i.space || ""), tile: i.type === "password" ? { name: titleOf(i), src: iconFor(i) } : { icon: getType(i.type).icon, src: iconFor(i) }, onSelect: () => openItem(i) }));
-  const copies = disk.items.filter((i) => getType(i.type).primary && primaryValue(i)).slice(0, 60).map((i) => ({ id: "c" + i.id, label: "Copy " + (getType(i.type).fields.find((x) => x.key === getType(i.type).primary) || {}).label.toLowerCase() + ": " + titleOf(i), icon: "copy", keywords: "copy " + titleOf(i), onSelect: () => { copied((getType(i.type).fields.find((x) => x.key === getType(i.type).primary) || {}).label || "secret", primaryValue(i), true, disk.settings.clipboard); act.used(i.id); } }));
+  const copies = disk.items.filter((i) => getType(i.type).primary && primaryValue(i)).slice(0, 60).map((i) => ({ id: "c" + i.id, label: "Copy " + (getType(i.type).fields.find((x) => x.key === getType(i.type).primary) || {}).label.toLowerCase() + ": " + titleOf(i), icon: "copy", keywords: "copy " + titleOf(i), onSelect: () => { copied((getType(i.type).fields.find((x) => x.key === getType(i.type).primary) || {}).label || "secret", primaryValue(i), true); act.used(i.id); } }));
   const nav = [
     { label: "All items", icon: "layers", onSelect: () => ui.go({ view: "vault", filter: "all" }) },
     { label: "Favorites", icon: "star", onSelect: () => ui.go({ view: "vault", filter: "fav" }) },
@@ -134,7 +135,7 @@ function CommandHost({ disk, onTheme }) {
     { label: "Keyboard shortcuts", icon: "keyboard", kbd: K.kbd("shortcuts", keys), onSelect: () => ui.open("shortcuts") },
     { label: "Lock vault", icon: "lock", kbd: K.kbd("lock", keys), onSelect: () => act.lock("manual") }
   ];
-  const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["developer", "Developer"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].filter(([id]) => !U.mobile || !["passkeys", "ai", "developer"].includes(id)).concat(U.mobile ? [["autofill", "Autofill"]] : []).map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
+  const settings = [["general", "General"], ["security", "Security"], ["recovery", "Recovery"], ["sessions", "Sessions"], ["appearance", "Appearance"], ["spaces", "Spaces"], ["passkeys", "Browser extension"], ["ai", "MCP"], ["import", "Import and export"], ["maintenance", "Maintenance"], ["alerts", "Alerts"], ["about", "About"]].filter(([id]) => !U.mobile || !["passkeys", "ai"].includes(id)).concat(U.mobile ? [["autofill", "Autofill"]] : []).map(([id, label]) => ({ label: "Settings: " + label, icon: "settings", onSelect: () => ui.go({ view: "settings", section: id }) }));
   return <A.CommandMenu open onClose={() => ui.cmd(false)} placeholder="Search items, actions and settings" groups={[{ label: "Items", items, limit: 8, idleLimit: 5 }, { label: "Actions", items: actions, limit: 6, idleLimit: 5 }, { label: "Copy", items: copies, limit: 5, idleLimit: 0 }, { label: "Go to", items: nav, limit: 6, idleLimit: 4 }, { label: "Settings", items: settings, limit: 5, idleLimit: 0 }]} />;
 }
 
@@ -149,7 +150,7 @@ export function ToastHost() {
   const prefs = useStore((s) => s.prefs);
   const t = u.toast;
   const head = disk && disk.commits[0];
-  const receipt = t && !t.action && !t.countdown && t.tone !== "neutral" && prefs.receipts !== false && head && t.tone !== "danger" && Math.abs(Math.floor(t.key) - head.ts) < 6000 ? head.id.slice(-7) : null;
+  const receipt = t && !t.action && t.tone !== "neutral" && prefs.receipts !== false && head && t.tone !== "danger" && Math.abs(Math.floor(t.key) - head.ts) < 6000 ? head.id.slice(-7) : null;
   const action = !t ? null : t.action ? <A.Button size="sm" variant="ghost" onClick={() => { t.action.onClick(); ui.clearToast(t.key); }}>{t.action.label}</A.Button> : receipt ? <button type="button" className="receipt" title="Open this commit in History" onClick={() => { ui.go({ view: "history" }); ui.clearToast(t.key); }}><A.Icon name="git-commit-horizontal" size={13} />{receipt}</button> : null;
   // toast-slot: the phone layout in shell.css lifts the host over the tab bar.
   return <A.ToastHost className="toast-slot" toast={t && Object.assign({}, t, { action })} onClear={(key) => ui.clearToast(key)} />;
@@ -249,7 +250,7 @@ function runMenu(action, disk, session) {
   if (action.startsWith("view-")) { ui.go({ view: action.slice(5), filter: "all" }); return; }
   if (!sel) { ui.toast({ title: "Select an item first", tone: "neutral" }); return; }
   const t = getType(sel.type);
-  if (action === "copy-password") { const v = primaryValue(sel); if (v) { copied((t.fields.find((x) => x.key === t.primary) || {}).label || "secret", v, true, disk.settings.clipboard); act.used(sel.id); } else ui.toast({ title: "Nothing to copy", tone: "neutral" }); return; }
+  if (action === "copy-password") { const v = primaryValue(sel); if (v) { copied((t.fields.find((x) => x.key === t.primary) || {}).label || "secret", v, true); act.used(sel.id); } else ui.toast({ title: "Nothing to copy", tone: "neutral" }); return; }
   if (action === "copy-username") { if (sel.f.username) copied("username", sel.f.username, false); else ui.toast({ title: "No username on this item", tone: "neutral" }); }
 }
 
@@ -285,9 +286,9 @@ export function Shell({ theme, onTheme }) {
       const sel = u.route.view === "vault" && u.selected && disk.items.find((i) => i.id === u.selected);
       if (sel) {
         const t = getType(sel.type);
-        if (is("copy-password")) { e.preventDefault(); const v = primaryValue(sel); if (v) { copied((t.fields.find((x) => x.key === t.primary) || {}).label || "secret", v, true, disk.settings.clipboard); act.used(sel.id); } else ui.toast({ title: "Nothing to copy", tone: "neutral" }); return; }
+        if (is("copy-password")) { e.preventDefault(); const v = primaryValue(sel); if (v) { copied((t.fields.find((x) => x.key === t.primary) || {}).label || "secret", v, true); act.used(sel.id); } else ui.toast({ title: "Nothing to copy", tone: "neutral" }); return; }
         if (is("copy-username")) { e.preventDefault(); if (sel.f.username) copied("username", sel.f.username, false); else ui.toast({ title: "No username on this item", tone: "neutral" }); return; }
-        if (is("copy-otp")) { e.preventDefault(); const tt = linkedTotp(disk, sel) || (sel.type === "totp" ? sel : null); if (tt) A.totp(tt.f.secret.replace(/\s/g, "")).then((c) => copied("one-time code", c, true, disk.settings.clipboard)); else ui.toast({ title: "No one-time code for this item", tone: "neutral" }); return; }
+        if (is("copy-otp")) { e.preventDefault(); const tt = linkedTotp(disk, sel) || (sel.type === "totp" ? sel : null); if (tt) A.totp(tt.f.secret.replace(/\s/g, "")).then((c) => copied("one-time code", c, true)); else ui.toast({ title: "No one-time code for this item", tone: "neutral" }); return; }
         if (is("open-website")) { e.preventDefault(); const url = sel.f.website || (sel.f.urls || [])[0] || sel.f.registry_url; if (url) openUrl(url); else ui.toast({ title: "No website on this item", tone: "neutral" }); return; }
       }
       const filter = K.rangeIndex(e, "filter", keys);
@@ -350,6 +351,7 @@ export function Shell({ theme, onTheme }) {
         <CommandHost disk={disk} onTheme={onTheme} />
         <QuickLook disk={disk} />
         <DialogHost />
+        <MediaTray />
         <ToastHost />
       </div>
     );
@@ -370,6 +372,7 @@ export function Shell({ theme, onTheme }) {
       <CommandHost disk={disk} onTheme={onTheme} />
       <QuickLook disk={disk} />
       <DialogHost />
+      <MediaTray />
       <ToastHost />
     </div>
   );

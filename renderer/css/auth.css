@@ -31,9 +31,6 @@
 .mono-input input::placeholder{letter-spacing:.04em}
 
 .next-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;margin:32px 0 28px;text-align:left}
-.hw{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--bg-subtle);color:var(--text-secondary);font-size:13px;line-height:19px}
-.hw b{color:var(--text);font-weight:500}
-.hw .apm-icon{flex:none;margin-top:1px;color:var(--text-tertiary)}
 .custom-profile{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--bg-subtle);animation:auth-rise .22s var(--ease-out)}
 .label-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .help-lg{max-width:560px;margin:0;color:var(--text-secondary);font-size:14px;line-height:21px;text-wrap:pretty}

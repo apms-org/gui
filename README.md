@@ -7,7 +7,7 @@ The desktop app for [APM](https://github.com/apms-org/apm). It is a native windo
 The app has three layers:
 
 1. **Backend.** `pm desktop`, a hidden subcommand of the `pm` CLI. It owns everything that touches the vault: encryption, saving, history, audit, sessions, recovery, sync, AI access and the browser extension bridge on `127.0.0.1:41417`.
-2. **Shell.** Electron (`electron/`). It starts `pm desktop --vault <path>` as a child process and speaks line delimited JSON with it over stdin and stdout. It also owns the window, the menu, the clipboard (with auto clear), file dialogs and sleep or screen lock notifications.
+2. **Shell.** Electron (`electron/`). It starts `pm desktop --vault <path>` as a child process and speaks line delimited JSON with it over stdin and stdout. It also owns the window, the menu, the clipboard, file dialogs and sleep or screen lock notifications.
 3. **Renderer.** The React app in `renderer/`, bundled with rolldown into `dist/`. It only talks to `window.apm`, which the preload script and `renderer/web-shim.js` provide.
 
 The vault password never leaves the backend process. The renderer runs sandboxed with context isolation and a strict content security policy.
@@ -56,11 +56,11 @@ The app builds from a copy of the design system in `vendor/design-system` (token
 
 ## Which pm binary runs
 
-The packaged app runs only the `pm` bundled inside it (`Contents/Resources/bin/pm`), so it never picks up an older `pm` from your PATH. If that file is missing the app says so. `APM_PM_PATH` overrides it, for development only. Unpackaged (`pnpm start`), the order is `APM_PM_PATH`, `bin/pm` in this folder, then `pm` on your `PATH`. Settings shows which one is running (`window.apm.app.info().engine`).
+The packaged app runs only the `pm` bundled inside it (`Contents/Resources/bin/pm`), so it never picks up an older `pm` from your PATH. If that file is missing the app says so. `APM_PM_PATH` overrides it, for development only. Unpackaged (`pnpm start`), the order is `APM_PM_PATH`, `bin/pm` in this folder, then `pm` on your `PATH`. `window.apm.app.info().engine` says which one is running.
 
 ### The pm command
 
-Like VS Code's `code`, the packaged macOS app can install `pm` for the terminal: a symlink at `/usr/local/bin/pm` pointing at the bundled binary, so the terminal and the app always run the same version (`window.apm.app.installCli()`, `uninstallCli()`, `cliStatus()`). It asks for an administrator password when `/usr/local/bin` is not writable, only ever replaces a symlink (never a real file), only removes a link that points into the app, and reports another `pm` that would shadow it on your PATH.
+No screen offers this since Settings, Developer was removed; the bridge calls remain. Like VS Code's `code`, the packaged macOS app can install `pm` for the terminal: a symlink at `/usr/local/bin/pm` pointing at the bundled binary, so the terminal and the app always run the same version (`window.apm.app.installCli()`, `uninstallCli()`, `cliStatus()`). It asks for an administrator password when `/usr/local/bin` is not writable, only ever replaces a symlink (never a real file), only removes a link that points into the app, and reports another `pm` that would shadow it on your PATH.
 
 # AI Usage
 Developing APM and maintaining the entire suite is not easy to do all at once. Hence, we use **25%** AI generated code (mostly UI changes and non-critical & non-cryptographical changes). However, at APM, we have some policies for using AI; listed below.

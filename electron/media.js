@@ -44,28 +44,55 @@ function headers(o) {
   return h;
 }
 
-// A body that asks pm for the next slice only when the reader wants it, so a
-// seek (which cancels the stream) stops decrypting.
+// A body that asks pm for the next slice as soon as the current one is
+// enqueued (1-slice read-ahead) and stops immediately if the reader cancels
+// (e.g. a video seek).
 function sliceStream(read, id, from, end, first) {
   let pos = from;
   let pending = first;
+  let nextPromise = null;
+  let nextOffset = -1;
+  let closed = false;
+
+  const prefetchNext = (offset) => {
+    if (closed || offset > end || nextPromise) return;
+    nextOffset = offset;
+    nextPromise = Promise.resolve(read({ id, offset, length: Math.min(SLICE, end - offset + 1) }))
+      .then((r) => Buffer.from(String((r && r.data) || ""), "base64"));
+    // Prevent unhandled rejection if the stream is cancelled before next pull.
+    nextPromise.catch(() => {});
+  };
+
   return new ReadableStream({
     async pull(ctl) {
       try {
         let chunk = pending;
         pending = null;
         if (!chunk) {
-          const r = await read({ id, offset: pos, length: Math.min(SLICE, end - pos + 1) });
-          chunk = Buffer.from(String((r && r.data) || ""), "base64");
+          if (nextPromise && nextOffset === pos) {
+            const p = nextPromise;
+            nextPromise = null;
+            nextOffset = -1;
+            chunk = await p;
+          } else {
+            const r = await read({ id, offset: pos, length: Math.min(SLICE, end - pos + 1) });
+            chunk = Buffer.from(String((r && r.data) || ""), "base64");
+          }
         }
-        if (!chunk.length) { ctl.close(); return; }
+        if (!chunk.length) { closed = true; ctl.close(); return; }
         const take = chunk.subarray(0, end - pos + 1);
-        ctl.enqueue(new Uint8Array(take));
         pos += take.length;
-        if (pos > end) ctl.close();
+        if (pos <= end) prefetchNext(pos);
+        ctl.enqueue(new Uint8Array(take));
+        if (pos > end) { closed = true; ctl.close(); }
       } catch (err) {
+        closed = true;
         ctl.error(err);
       }
+    },
+    cancel() {
+      closed = true;
+      nextPromise = null;
     }
   });
 }

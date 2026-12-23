@@ -1,292 +1,210 @@
 import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
-import { useStore, A as act } from "../lib/store.js";
-import { ui } from "../lib/ui.js";
-import { register } from "../lib/registry.js";
+import { store, useStore, A as act } from "../lib/store.js";
+import { ui, useUi } from "../lib/ui.js";
 import { Cli } from "../ui/kit.jsx";
 import { ContextMenu } from "./vault.jsx";
+import { WEB, SORTS, typeOf, pickedUrl, kindLabel, sortFiles, groupByDate } from "../lib/media.js";
+import { addFiles } from "../lib/media-uploads.js";
+import { openedFiles, fileActions, confirmDelete } from "./media-actions.jsx";
+import { Viewer } from "./media-viewer.jsx";
 
-// The Vault: photos, videos and audio. pm encrypts and stores the files
+// The Vault: any file. pm encrypts and stores the files
 // (inside vault.dat, or as encrypted chunks in APM Cloud when signed in);
-// this screen lists them, adds files by path and shows them through the
-// apm-media:// stream (electron/media.js). Laid out like Apple Photos and
-// Google Photos: filter tabs, a square grid, a dark full-window viewer.
+// this screen lays them out, picks files to add and opens them. Laid out
+// like Google Photos and Immich: one toolbar, dated groups, pictures at
+// their own shape in rows of equal height.
 
 const api = window.apm;
-const WEB = !!(api && api.mode === "web");
-// The web harness has no custom protocol; scripts/web-bridge.mjs serves the
-// same Range requests under /media/.
-export const mediaUrl = (id) => (WEB ? "/media/" : "apm-media://item/") + encodeURIComponent(id);
-const pickedUrl = (path) => (WEB ? "/picked?path=" : "apm-media://picked/?path=") + encodeURIComponent(path);
 
 const TABS = [
-  { value: "all", label: "All", empty: "No files in the Vault yet" },
-  { value: "photo", label: "Photos", empty: "No photos yet" },
-  { value: "video", label: "Videos", empty: "No videos yet" },
-  { value: "audio", label: "Audio", empty: "No audio yet" }
+  { value: "all", label: "All" },
+  { value: "photo", label: "Photos", icon: "image", empty: "No photos yet" },
+  { value: "video", label: "Videos", icon: "video", empty: "No videos yet" },
+  { value: "audio", label: "Audio", icon: "audio-lines", empty: "No audio yet" },
+  { value: "file", label: "Files", icon: "file", empty: "No other files yet" }
 ];
-const FILTERS = [{ name: "Photos, videos and audio", extensions: ["jpg", "jpeg", "png", "gif", "webp", "heic", "mp4", "m4v", "mov", "webm", "mp3", "m4a", "wav", "aac", "flac", "ogg"] }];
-const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i;
-const THUMB_EDGE = 320;
-const THUMB_MAX = 96 * 1024;
+const VIEWS = [{ value: "grid", label: "Grid", icon: "layout-grid" }, { value: "list", label: "List", icon: "list" }];
+// Row heights in px. A handful of files is shown larger.
+const FEW = 4;
+const ROW = 184;
+const ROW_FEW = 248;
 
-// Files opened with their own password since the last unlock. pm keeps the
-// key until the vault locks, so this resets with each unlock.
-const opened = new Set();
-let openedFor = 0;
+function readonlyToast() { ui.toast({ title: "This session is read-only", tone: "neutral", icon: "eye" }); }
 
-// A frame a second in (or a tenth of a short clip) as a base64 JPEG of at
-// most 96 KiB, for media.add's thumb. null when the video won't load.
-export function videoThumb(src) {
-  return new Promise((resolve) => {
-    const v = document.createElement("video");
-    let done = false;
-    const finish = (out) => { if (done) return; done = true; clearTimeout(timer); v.removeAttribute("src"); v.load(); resolve(out); };
-    const timer = setTimeout(() => finish(null), 8000);
-    v.crossOrigin = "anonymous";
-    v.muted = true;
-    v.preload = "auto";
-    v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 0) * 0.1); };
-    v.onseeked = () => {
-      try {
-        const k = Math.min(1, THUMB_EDGE / Math.max(v.videoWidth, v.videoHeight, 1));
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(v.videoWidth * k));
-        c.height = Math.max(1, Math.round(v.videoHeight * k));
-        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-        let q = 0.78;
-        let url = c.toDataURL("image/jpeg", q);
-        while (url.length * 0.75 > THUMB_MAX && q > 0.3) { q -= 0.12; url = c.toDataURL("image/jpeg", q); }
-        finish(url.slice(url.indexOf(",") + 1));
-      } catch (e) { finish(null); }
-    };
-    v.onerror = () => finish(null);
-    v.src = src;
-  });
+async function chooseFiles() {
+  const paths = await api.dialog.open({ title: "Add to the Vault", multi: true });
+  if (!paths || !paths.length) return;
+  addFiles(paths.map((path) => { const name = path.split(/[\\/]/).pop(); return { path, name, type: typeOf(name), src: pickedUrl(path) }; }));
 }
 
-const uploadDetail = (p) => {
-  if (!p) return "Waiting";
-  const pct = p.total ? " " + Math.round((p.done / p.total) * 100) + "%" : "";
-  return (p.phase === "uploading" ? "Uploading" : "Encrypting") + pct;
-};
+function addDropped(fileList) {
+  const pathFor = api.files.pathFor;
+  const files = Array.from(fileList).map((file) => ({ file, path: pathFor ? pathFor(file) : "" })).filter((x) => x.path);
+  if (!files.length) { if (fileList.length) ui.toast({ title: "Use Add files here", description: "Dropping files works in the APM app.", tone: "neutral", icon: "upload" }); return; }
+  addFiles(files.map(({ file, path }) => ({ path, file, name: file.name, mime: file.type || undefined, type: typeOf(file.name, file.type), src: URL.createObjectURL(file) })));
+}
+
+// Files dragged over the page: how many, or 0.
+function useDrop(enabled) {
+  const [over, setOver] = React.useState(0);
+  const depth = React.useRef(0);
+  const reset = () => { depth.current = 0; setOver(0); };
+  const files = (e) => Array.from(e.dataTransfer.types || []).includes("Files");
+  const on = {
+    onDragEnter: (e) => { if (!files(e)) return; e.preventDefault(); depth.current++; setOver(Math.max(1, Array.from(e.dataTransfer.items || []).filter((x) => x.kind === "file").length)); },
+    onDragOver: (e) => { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = enabled ? "copy" : "none"; },
+    onDragLeave: () => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(0); },
+    onDrop: (e) => { e.preventDefault(); reset(); if (enabled) addDropped(e.dataTransfer.files); else readonlyToast(); }
+  };
+  return [over, on];
+}
 
 export function Media() {
   const m = useStore((s) => s.media);
+  const prefs = useStore((s) => s.prefs);
   const status = useStore((s) => s.status) || {};
   const readonly = useStore((s) => !!(s.disk && s.disk.readonly) || s.session.readonly);
+  const unlockedAt = useStore((s) => s.session.unlockedAt);
+  const { dialog } = useUi();
   const [tab, setTab] = React.useState("all");
+  const [query, setQuery] = React.useState("");
   const [viewing, setViewing] = React.useState(null);
   const [ctx, setCtx] = React.useState(null);
-  const [queue, setQueue] = React.useState([]);
-  const [problem, setProblem] = React.useState(null);
-  const [over, setOver] = React.useState(false);
-  const depth = React.useRef(0);
-  const running = React.useRef(false);
-  const unlockedAt = useStore((s) => s.session.unlockedAt);
-  if (openedFor !== unlockedAt) { opened.clear(); openedFor = unlockedAt; }
+  const [picked, setPicked] = React.useState(() => new Set());
+  const anchor = React.useRef(null);
+  const [over, drop] = useDrop(!readonly);
+  openedFiles.since(unlockedAt);
   React.useEffect(() => { act.mediaList(); }, []);
 
-  // One file at a time, so media.progress always belongs to the first.
+  const sort = SORTS.some((s) => s.value === prefs.mediaSort) ? prefs.mediaSort : "newest";
+  const view = prefs.mediaView === "list" ? "list" : "grid";
+  const shown = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sortFiles(m.items.filter((x) => (tab === "all" || x.type === tab) && (!q || (x.name + " " + x.fileName).toLowerCase().includes(q))), sort);
+  }, [m.items, tab, query, sort]);
+  const groups = React.useMemo(() => (view === "grid" && (sort === "newest" || sort === "oldest") ? groupByDate(shown) : null), [shown, sort, view]);
+
+  // Only what is on screen can stay selected.
+  const selected = shown.filter((x) => picked.has(x.id));
+  const selecting = selected.length > 0;
+  const pick = (ids, on) => setPicked((old) => { const next = new Set(old); ids.forEach((id) => { if (on) next.add(id); else next.delete(id); }); return next; });
+  const clear = () => setPicked(new Set());
+  // Shift takes everything from the last pick to this one.
+  const select = (it, on, e) => {
+    const from = e && e.shiftKey && anchor.current ? shown.findIndex((x) => x.id === anchor.current) : -1;
+    const to = shown.findIndex((x) => x.id === it.id);
+    if (from >= 0) pick(shown.slice(Math.min(from, to), Math.max(from, to) + 1).map((x) => x.id), true);
+    else pick([it.id], on);
+    anchor.current = it.id;
+  };
   React.useEffect(() => {
-    if (running.current || !queue.length) return;
-    running.current = true;
-    const job = queue[0];
-    (async () => {
-      const thumb = job.video ? await videoThumb(job.src) : null;
-      const r = await act.mediaAdd(job.path, Object.assign({}, job.mime ? { mime: job.mime } : {}, thumb ? { thumb } : {}));
-      if (job.blob) URL.revokeObjectURL(job.src);
-      if (!r.ok) {
-        setProblem({ code: r.code, text: r.error, name: job.name });
-        // Nothing after a full quota or a lost connection can go through either.
-        if (r.code === "quota_exceeded" || r.code === "offline") { running.current = false; setQueue([]); return; }
-      }
-      running.current = false;
-      setQueue((q) => q.slice(1));
-    })();
-  }, [queue]);
+    if (viewing || ctx || dialog) return;
+    const key = (e) => {
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector(".apm-menu-pop")) return;
+      if ((e.metaKey || e.ctrlKey) && e.key === "a" && shown.length) { e.preventDefault(); pick(shown.map((x) => x.id), true); }
+      else if (e.key === "Escape" && selecting) { e.preventDefault(); clear(); }
+      else if ((e.key === "Backspace" || e.key === "Delete") && selecting && !readonly) { e.preventDefault(); confirmDelete(selected, clear); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
 
-  if (m.supported === false) {
-    return <Page><A.EmptyState icon="images" title="The Vault needs a newer pm">Update APM to keep photos, videos and audio in your vault.</A.EmptyState></Page>;
-  }
+  if (m.supported === false) return <Page><A.EmptyState icon="images" title="The Vault needs a newer pm">Update APM to keep files in your vault.</A.EmptyState></Page>;
+  if (m.lock.mode !== "none" && !m.lock.open) return <Page><Gate mode={m.lock.mode} touchId={!!(status.touchId && status.touchId.configured && status.touchId.available)} /></Page>;
 
-  const gated = m.lock.mode !== "none" && !m.lock.open;
-  const touchId = !!(status.touchId && status.touchId.configured && status.touchId.available);
-  if (gated) return <Page><Gate mode={m.lock.mode} touchId={touchId} /></Page>;
-
-  const enqueue = (files) => {
-    if (readonly) { ui.toast({ title: "This session is read-only", tone: "neutral", icon: "eye" }); return; }
-    setProblem(null);
-    setQueue((q) => q.concat(files.map((f) => Object.assign({ key: U.uid() }, f))));
-  };
-  const choose = async () => {
-    const paths = await api.dialog.open({ title: "Add to the Vault", multi: true, filters: FILTERS });
-    if (paths && paths.length) enqueue(paths.map((p) => ({ path: p, name: p.split(/[\\/]/).pop(), video: VIDEO.test(p), src: pickedUrl(p) })));
-  };
-  const drop = (e) => {
-    e.preventDefault(); depth.current = 0; setOver(false);
-    const list = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter((f) => !f.type || /^(image|video|audio)\//.test(f.type));
-    if (!list.length) return;
-    const pathFor = api.files && api.files.pathFor;
-    const files = list.map((f) => ({ file: f, path: pathFor ? pathFor(f) : "" })).filter((x) => x.path);
-    if (!files.length) { ui.toast({ title: "Use Add files here", description: "Dropping files works in the APM app.", tone: "neutral", icon: "upload" }); return; }
-    enqueue(files.map(({ file, path }) => {
-      const video = /^video\//.test(file.type) || VIDEO.test(path);
-      return { path, name: file.name, mime: file.type || undefined, video, blob: video, src: video ? URL.createObjectURL(file) : null };
-    }));
-  };
-  const dnd = readonly ? {} : {
-    onDragEnter: (e) => { if (!Array.from(e.dataTransfer.types || []).includes("Files")) return; e.preventDefault(); depth.current++; setOver(true); },
-    onDragOver: (e) => { if (!over) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; },
-    onDragLeave: () => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false); },
-    onDrop: drop
-  };
-
-  const counts = { all: m.items.length };
-  m.items.forEach((x) => { counts[x.type] = (counts[x.type] || 0) + 1; });
-  const shown = tab === "all" ? m.items : m.items.filter((x) => x.type === tab);
   const cloud = m.storage === "cloud";
-  const lockable = m.lock.mode !== "none";
-  const cur = TABS.find((t) => t.value === tab);
+  const empty = m.loaded && !m.items.length;
+  const add = readonly ? null : chooseFiles;
+  const tile = (it) => (
+    <A.MediaTile key={it.id} view={view} type={it.type} name={it.name} thumb={it.thumb} ratio={it.ratio || undefined} locked={it.locked} duration={it.duration || undefined}
+      kind={kindLabel(it)} size={it.size} added={it.addedAt ? U.date(it.addedAt) : ""}
+      selected={picked.has(it.id)} selecting={selecting} onSelect={(on, e) => select(it, on, e)} onOpen={() => setViewing(it.id)}
+      onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, it }); }}
+      menu={<A.Menu align="end" width={200} label={"Actions for " + it.name} trigger={<A.IconButton icon="ellipsis" label={"More for " + it.name} tip={false} />} items={menuItems(it)} />} />
+  );
+  const menuItems = (it) => [{ label: "Open", icon: "maximize-2", onSelect: () => setViewing(it.id) }, { label: "Select", icon: "circle-check", onSelect: () => select(it, true) }, ...fileActions(it, readonly)];
+  const label = TABS.find((t) => t.value === tab).label;
+  const rowHeight = shown.length <= FEW ? ROW_FEW : ROW;
+
   return (
-    <Page dnd={dnd} over={over}>
-      <A.PageHeader size="lg" title="Vault"
-        description={cloud ? "Photos, videos and audio, encrypted on this device and stored in APM Cloud." : "Photos, videos and audio, encrypted inside this vault on this device."}
-        actions={<>
-          {lockable && <A.IconButton icon="lock" label="Lock the Vault" variant="secondary" size="md" onClick={() => act.mediaLockGate()} />}
-          <A.Button size="sm" variant="primary" icon="plus" onClick={choose} disabled={readonly}>Add files</A.Button>
-        </>}>
-        <Cli cmd="pm vault add" />
+    <Page drop={drop} over={over && (readonly
+      ? <A.DropOverlay icon="eye" title="This session is read-only" />
+      : <A.DropOverlay title={"Drop to add " + (over === 1 ? "it" : over + " files")}>Encrypted on this device before anything is stored.</A.DropOverlay>)}>
+      <A.PageHeader title="Vault" actions={<>
+        {m.lock.mode !== "none" && <A.IconButton icon="lock" label="Lock the Vault" variant="secondary" size="md" onClick={() => act.mediaLockGate()} />}
+        {!empty && <A.Button variant="primary" icon="plus" onClick={add} disabled={readonly}>Add files</A.Button>}
+      </>}>
       </A.PageHeader>
-      {problem && <Problem p={problem} onClose={() => setProblem(null)} />}
-      <div className="media-bar">
-        <A.Tabs label="Show" items={TABS.map((t) => ({ value: t.value, label: t.label, count: counts[t.value] || 0 }))} value={tab} onChange={setTab} />
-        {cloud && m.usage && <A.UsageMeter className="media-usage" used={m.usage.used} quota={m.usage.quota} />}
-      </div>
-      {!m.loaded ? <A.Spinner block label="Loading the Vault" />
-        : !shown.length && !queue.length ? (
-          <A.EmptyState icon={tab === "all" ? "images" : tab === "photo" ? "image" : tab === "video" ? "video" : "music"} title={cur.empty}
-            action={tab === "all" && !readonly ? <A.Button size="sm" icon="upload" onClick={choose}>Choose files</A.Button> : null}>
-            {tab === "all" ? (WEB ? "Add photos, videos and audio." : "Add photos, videos and audio, or drop them on this window.") + (cloud ? " Each one is encrypted on this device before it goes to APM Cloud." : " Each one is encrypted into vault.dat on this device.") : "Files you add show up under All and here."}
-          </A.EmptyState>
-        ) : (
-          <A.MediaGrid label={cur.label} min={168}>
-            {queue.map((j, i) => <A.MediaTile key={j.key} type={j.video ? "video" : "photo"} name={j.name} detail={i === 0 ? uploadDetail(m.progress) : "Waiting"} progress={i === 0 && m.progress && m.progress.total ? m.progress.done / m.progress.total : i === 0 ? 0 : null} />)}
-            {shown.map((it) => <A.MediaTile key={it.id} type={it.type} name={it.name} thumb={it.thumb} locked={it.locked} size={it.size} duration={it.duration || undefined}
-              onOpen={() => setViewing(it.id)} onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, it }); }}
-              menu={<FileMenu it={it} readonly={readonly} onOpen={() => setViewing(it.id)} />} />)}
-          </A.MediaGrid>
-        )}
-      {ctx && <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={fileItems(ctx.it, readonly, () => setViewing(ctx.it.id))} />}
-      {viewing && <Viewer id={viewing} list={shown.length ? shown : m.items} storage={m.storage} readonly={readonly} onMove={setViewing} onClose={() => setViewing(null)} />}
+      {m.error && !m.loaded ? <A.EmptyState icon="triangle-alert" title="Couldn't load your files" action={<A.Button size="sm" icon="refresh-cw" onClick={() => act.mediaList()}>Try again</A.Button>}>{m.error}</A.EmptyState>
+        : !m.loaded ? <><div className="media-bar-wrap" /><A.MediaGrid loading label="Loading the Vault" /></>
+        : empty ? <Empty cloud={cloud} onAdd={add} />
+        : <>
+          <div className="media-bar-wrap"><div className="media-bar drag">
+            {selecting
+              ? <A.SelectionBar className="nodrag" variant="bar" count={selected.length} detail={U.size(selected.reduce((n, x) => n + x.size, 0))} onClear={clear}
+                  onSelectAll={selected.length < shown.length ? () => pick(shown.map((x) => x.id), true) : undefined}
+                  actions={<>
+                    <A.Button size="sm" icon="download" onClick={() => (selected.length === 1 ? fileActions(selected[0], true)[0].onSelect() : act.mediaExportMany(selected))}>Export</A.Button>
+                    {!readonly && <A.Button size="sm" icon="trash-2" onClick={() => confirmDelete(selected, clear)}>Delete</A.Button>}
+                  </>} />
+              : <>
+                <A.Tabs className="nodrag" label="Show" items={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === "all" ? m.items.length : m.items.filter((x) => x.type === t.value).length }))} value={tab} onChange={setTab} />
+                <div className="media-tools nodrag">
+                  <A.SearchField className="media-search" size="sm" placeholder="Find files" shortcut={null} value={query} onChange={setQuery} />
+                  <A.Menu align="end" width={184} label="Sort" trigger={<A.IconButton icon="arrow-up-down" label={"Sort: " + SORTS.find((s) => s.value === sort).label} size="md" />} items={SORTS.map((s) => ({ label: s.label, checked: s.value === sort, onSelect: () => store.savePrefs({ mediaSort: s.value }) }))} />
+                  <A.SegmentedControl iconOnly label="View" options={VIEWS} value={view} onChange={(v) => store.savePrefs({ mediaView: v })} />
+                </div>
+              </>}
+          </div></div>
+          {!shown.length ? <Nothing tab={tab} query={query} onAdd={add} onClear={() => setQuery("")} />
+            : groups ? (
+              <A.MediaGroups>
+                {groups.map((g) => {
+                  const ids = g.items.map((x) => x.id);
+                  return (
+                    <A.MediaGroup key={g.label} label={g.label} count={g.items.length} selecting={selecting} selected={ids.every((id) => picked.has(id))} onSelect={(on) => pick(ids, on)}>
+                      <A.MediaGrid rowHeight={rowHeight} label={label + ", " + g.label}>{g.items.map(tile)}</A.MediaGrid>
+                    </A.MediaGroup>
+                  );
+                })}
+              </A.MediaGroups>
+            ) : <A.MediaGrid view={view} rowHeight={rowHeight} label={label}>{shown.map(tile)}</A.MediaGrid>}
+          <footer className="media-foot"><Cli cmd="pm vault" />{cloud && m.usage ? <span className={m.usage.used >= m.usage.quota * 0.9 ? "is-full" : undefined}>{U.size(m.usage.used)} of {U.size(m.usage.quota)} used</span>
+            : add && !WEB && !U.mobile && <span>Drop files anywhere here to add them</span>}</footer>
+        </>}
+      {ctx && <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={menuItems(ctx.it)} />}
+      {viewing && <Viewer id={viewing} list={shown} readonly={readonly} onMove={setViewing} onClose={() => setViewing(null)} />}
     </Page>
   );
 }
 
-function Page({ dnd, over, children }) {
+function Page({ drop, over, children }) {
   return (
-    <div className="page media-page" {...(dnd || {})}>
-      <div className="page-bar drag" />
-      <div className="page-inner">{children}</div>
-      {over && <div className="media-drop" aria-hidden="true"><div><A.Icon name="upload" size={20} /><b>Drop to add to the Vault</b><span>Encrypted before it's stored</span></div></div>}
+    <div className="media-pane" {...drop}>
+      <div className="page media-page">
+        <div className="page-bar drag" />
+        <div className="page-inner">{children}</div>
+      </div>
+      {over || null}
     </div>
   );
 }
 
-function Problem({ p, onClose }) {
-  const full = p.code === "quota_exceeded";
-  const off = p.code === "offline";
-  const title = full ? "APM Cloud storage is full" : off ? "You're offline" : "Couldn't add " + p.name;
-  const body = full ? p.text + " " + p.name + " and the files after it weren't added." : off ? "APM can't reach APM Cloud, so " + p.name + " wasn't added. Try again when you're back online." : p.text;
-  return <A.Callout className="media-problem" tone={full ? "danger" : "warning"} title={title} action={<A.Button size="sm" variant="ghost" onClick={onClose}>Dismiss</A.Button>}>{body}</A.Callout>;
-}
-
-function fileActions(it, readonly) {
-  const pw = it.locked
-    ? [{ label: "Change password", icon: "key-round", onSelect: () => ui.open("media-password", { item: it, mode: "change" }) },
-      { label: "Remove password", icon: "lock-open", onSelect: () => ui.open("media-password", { item: it, mode: "remove" }) }]
-    : [{ label: "Set password", icon: "key-round", onSelect: () => ui.open("media-password", { item: it, mode: "set" }) }];
-  const edit = readonly ? [] : [{ label: "Rename", icon: "pencil", onSelect: () => ui.open("media-rename", { item: it }) }].concat(pw);
-  return edit.concat([{ label: "Export", icon: "download", onSelect: () => act.mediaExport(it) }])
-    .concat(readonly ? [] : [{ label: "Delete", icon: "trash-2", danger: true, onSelect: () => confirmDelete(it) }]);
-}
-
-// The ellipsis menu and the right-click menu offer the same actions.
-function fileItems(it, readonly, onOpen) {
-  return [{ label: "Open", icon: "maximize-2", onSelect: onOpen }].concat(fileActions(it, readonly));
-}
-
-function FileMenu({ it, readonly, onOpen }) {
-  return <A.Menu align="end" width={200} label={"Actions for " + it.name} trigger={<A.IconButton icon="ellipsis" label={"More for " + it.name} tip={false} />}
-    items={fileItems(it, readonly, onOpen)} />;
-}
-
-function confirmDelete(it, after) {
-  ui.open("confirm", {
-    title: "Delete “" + it.name + "”?", icon: "trash-2", tone: "danger", confirm: "Delete file",
-    description: (it.remote ? "It's removed from this vault and from APM Cloud on all your devices." : "It's removed from this vault.") + " History can't bring it back.",
-    onConfirm: async () => { const r = await act.mediaDelete(it.id); if (r.ok) { ui.toast({ title: "Deleted " + it.name, tone: "neutral", icon: "trash-2" }); if (after) after(); } else ui.toast({ title: r.error, tone: "danger", icon: "triangle-alert" }); }
-  });
-}
-
-function Viewer({ id, list, storage, readonly, onMove, onClose }) {
-  const i = list.findIndex((x) => x.id === id);
-  const it = list[i];
-  const [failed, setFailed] = React.useState(false);
-  const [open, setOpen] = React.useState(() => !!(it && (!it.locked || opened.has(it.id))));
-  React.useEffect(() => { setFailed(false); setOpen(!!(it && (!it.locked || opened.has(it.id)))); }, [id, it && it.locked]);
-  React.useEffect(() => { if (!it) onClose(); }, [it]);
-  if (!it) return null;
-  const prev = i > 0 ? () => onMove(list[i - 1].id) : undefined;
-  const next = i < list.length - 1 ? () => onMove(list[i + 1].id) : undefined;
-  const kind = it.type === "photo" ? "image" : it.type;
-  const info = (
-    <div className="stack-16">
-      <A.KeyValueList>
-        <A.KeyValue label="Name">{it.name}</A.KeyValue>
-        {it.fileName && it.fileName !== it.name && <A.KeyValue label="File" mono>{it.fileName}</A.KeyValue>}
-        <A.KeyValue label="Type" mono>{it.mime || it.type}</A.KeyValue>
-        <A.KeyValue label="Size">{U.size(it.size)}</A.KeyValue>
-        {it.addedAt > 0 && <A.KeyValue label="Added">{U.dateTime(it.addedAt)}</A.KeyValue>}
-        <A.KeyValue label="Stored">{it.remote ? "APM Cloud, encrypted" : "In vault.dat on this device"}</A.KeyValue>
-        <A.KeyValue label="Own password">{it.locked ? "Yes, Argon2id" : "No"}</A.KeyValue>
-      </A.KeyValueList>
-      <span className="mono-small muted">XChaCha20-Poly1305 · 4 MiB chunks</span>
-    </div>
-  );
-  const menuItems = fileActions(it, readonly).filter((x) => x.label !== "Export").map((x) => x.label === "Delete" ? Object.assign({}, x, { onSelect: () => confirmDelete(it) }) : x);
-  const actions = <>
-    <A.IconButton icon="download" label="Export" size="md" onClick={() => act.mediaExport(it)} />
-    <A.Menu align="end" width={200} label={"Actions for " + it.name} trigger={<A.IconButton icon="ellipsis" label="More" size="md" tip={false} />} items={menuItems} />
-  </>;
+function Empty({ cloud, onAdd }) {
   return (
-    <A.MediaViewer src={mediaUrl(it.id)} kind={kind} name={it.name} meta={U.size(it.size)} position={list.length > 1 ? (i + 1) + " of " + list.length : null}
-      info={info} actions={actions} onClose={onClose} onPrev={prev} onNext={next} onError={() => setFailed(true)}>
-      {!open ? <FileUnlock it={it} onOpen={() => { opened.add(it.id); setOpen(true); }} />
-        : failed ? <A.EmptyState className="media-viewer-empty" icon="triangle-alert" title="This file didn't open">{it.remote ? "APM couldn't get it from APM Cloud. Check your connection and try again." : "pm couldn't decrypt it. Try again, or export it to check the file."}</A.EmptyState>
-        : null}
-    </A.MediaViewer>
+    <A.EmptyState drop icons={["image", "file", "audio-lines"]} title={onAdd ? "Add your first file" : "No files in the Vault yet"}
+      action={onAdd && <A.Button variant="primary" icon="plus" onClick={onAdd}>Add files</A.Button>}>
+      {(WEB || !onAdd ? "" : "Drop files anywhere on this page, or choose them. ") + (cloud ? "Each one is encrypted on this device before it goes to APM Cloud." : "Each one is encrypted into this vault and stays on this device.")}
+    </A.EmptyState>
   );
 }
 
-// A file with its own password opens only after that password unwraps its key.
-function FileUnlock({ it, onOpen }) {
-  const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState(null);
-  const [shake, setShake] = React.useState(0);
-  const go = async (pw) => {
-    if (!pw || busy) return;
-    setBusy(true); setErr(null);
-    const r = await act.mediaUnlockFile(it.id, pw);
-    setBusy(false);
-    if (r.ok) onOpen(); else { setErr(r.code === "wrong_password" ? "That password isn't right." : r.error); setShake((n) => n + 1); }
-  };
-  return (
-    <div className="media-file-lock">
-      <A.LockGate title={"“" + it.name + "” has its own password"} description="Enter it to decrypt this file. APM can't recover it for you."
-        mode="password" placeholder="File password" onSubmit={go} busy={busy} error={err} shakeKey={shake} footnote="Argon2id unwraps the file key on this device." />
-    </div>
-  );
+// The library has files, just none for this tab or search.
+function Nothing({ tab, query, onAdd, onClear }) {
+  const t = TABS.find((x) => x.value === tab);
+  if (query.trim()) return <A.EmptyState icon="search" title={"No matches for “" + query.trim() + "”"} action={<A.Button size="sm" onClick={onClear}>Clear search</A.Button>}>{"Search looks at names and file names" + (tab === "all" ? "." : " under " + t.label + ".")}</A.EmptyState>;
+  return <A.EmptyState icon={t.icon} title={t.empty} action={onAdd && <A.Button size="sm" icon="plus" onClick={onAdd}>Add files</A.Button>} />;
 }
 
 function Gate({ mode, touchId }) {
@@ -316,71 +234,8 @@ function Gate({ mode, touchId }) {
     <div className="media-gate">
       <A.LockGate mode={mode} touchId={touchId} scanning={scanning} onTouchId={touch} onSubmit={submit} busy={busy} error={err} shakeKey={shake}
         touchLabel={U.os("Unlock with Touch ID")}
-        description={mode === "password" ? "Enter the Vault password to see your photos, videos and audio." : touchId ? U.os("Use Touch ID or your master password to see your photos, videos and audio.") : "Enter your master password to see your photos, videos and audio."}
+        description={mode === "password" ? "Enter the Vault password to see your files." : touchId ? U.os("Use Touch ID or your master password to see your files.") : "Enter your master password to see your files."}
         footnote="This lock hides the Vault in APM. It doesn't encrypt files again; a file's own password does." />
     </div>
   );
 }
-
-function RenameDialog({ item, onClose }) {
-  const [name, setName] = React.useState(item.name);
-  const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState(null);
-  const ok = name.trim() && name.trim() !== item.name;
-  const save = async () => {
-    if (!ok || busy) return;
-    setBusy(true);
-    const r = await act.mediaRename(item.id, name);
-    setBusy(false);
-    if (r.ok) { ui.toast({ title: "Renamed to " + name.trim() }); onClose(); } else setErr(r.error);
-  };
-  return (
-    <A.Dialog open onClose={busy ? undefined : onClose} size="sm" icon="pencil" title="Rename file"
-      footer={<><A.Button onClick={onClose} disabled={busy}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!ok} onClick={save}>Rename</A.Button></>}>
-      <div className="stack-12">
-        <A.Input label="Name" value={name} onChange={(e) => setName(e.target.value.slice(0, 200))} onKeyDown={(e) => { if (e.key === "Enter") save(); }} autoFocus />
-        {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
-      </div>
-    </A.Dialog>
-  );
-}
-register("media-rename", RenameDialog);
-
-// Set, change or remove a file's own password. It is real encryption: the
-// file key is wrapped with Argon2id of the password, so a forgotten one
-// can't be recovered.
-function FilePasswordDialog({ item, mode, onClose }) {
-  const [current, setCurrent] = React.useState("");
-  const [pw, setPw] = React.useState("");
-  const [again, setAgain] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState(null);
-  const remove = mode === "remove";
-  const needCurrent = mode !== "set";
-  const mismatch = !remove && again && pw !== again;
-  const ok = (!needCurrent || current) && (remove || (pw && pw === again));
-  const save = async () => {
-    if (!ok || busy) return;
-    setBusy(true); setErr(null);
-    const r = await act.mediaSetFilePassword(item.id, remove ? null : pw, needCurrent ? current : undefined);
-    setBusy(false);
-    if (!r.ok) { setErr(r.code === "wrong_password" ? "That isn't the file's current password." : r.error); return; }
-    if (!remove) opened.delete(item.id);
-    ui.toast({ title: remove ? "Removed the password from " + item.name : mode === "set" ? "Set a password on " + item.name : "Changed the password on " + item.name, icon: remove ? "lock-open" : "lock" });
-    onClose();
-  };
-  const title = remove ? "Remove the file password?" : mode === "set" ? "Set a file password" : "Change the file password";
-  const description = remove ? "“" + item.name + "” will open with the rest of the Vault again, and gets its thumbnail back." : "“" + item.name + "” is encrypted again with a key only this password opens. APM can't recover it if you forget it, and the file has no thumbnail while it has a password.";
-  return (
-    <A.Dialog open onClose={busy ? undefined : onClose} size="sm" icon={remove ? "lock-open" : "key-round"} title={title} description={description}
-      footer={<><A.Button onClick={onClose} disabled={busy}>Cancel</A.Button><A.Button variant="primary" loading={busy} disabled={!ok} onClick={save}>{remove ? "Remove password" : mode === "set" ? "Set password" : "Change password"}</A.Button></>}>
-      <div className="stack-12">
-        {needCurrent && <A.Input label="Current file password" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="off" autoFocus />}
-        {!remove && <A.Input label="New file password" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" autoFocus={!needCurrent} />}
-        {!remove && <A.Input label="Type it again" type="password" value={again} onChange={(e) => setAgain(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }} autoComplete="new-password" invalid={!!mismatch} hint={mismatch ? "The passwords don't match." : null} hintTone={mismatch ? "danger" : undefined} />}
-        {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
-      </div>
-    </A.Dialog>
-  );
-}
-register("media-password", FilePasswordDialog);

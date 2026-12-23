@@ -43,8 +43,7 @@ export function Authenticator() {
   const codes = useCodes(list, now);
   const remaining = 30 - ((now / 1000) % 30);
   const low = remaining <= 7;
-  const clip = disk.settings.clipboard;
-  const copy = (i) => { const c = codes[i.id] && codes[i.id].c; if (!c) return; copied("code for " + titleOf(i), c, true, clip); act.used(i.id); };
+  const copy = (i) => { const c = codes[i.id] && codes[i.id].c; if (!c) return; copied("code for " + titleOf(i), c, true); act.used(i.id); };
   React.useEffect(() => {
     const k = (e) => { if (ui.get().dialog || ui.get().cmd) return; if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; if (!e.metaKey && !e.ctrlKey && /^[1-9]$/.test(e.key)) { const i = shown[Number(e.key) - 1]; if (i) { e.preventDefault(); copy(i); } } };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);

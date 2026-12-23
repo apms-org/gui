@@ -1,7 +1,8 @@
 import { A } from "../lib/ds.js";
 import U from "../lib/util.js";
 import { A as act, useStore } from "../lib/store.js";
-import { PROFILES, CIPHERS, recommendProfile, describe, PASSWORD_RULES } from "../lib/profiles.js";
+import { PROFILES, recommendedLevel, describe, unlockTime, PASSWORD_RULES } from "../lib/profiles.js";
+import { Levels, CipherRow } from "../ui/encryption.jsx";
 import { saveFile } from "../lib/ui.js";
 import LINKS from "../../../electron/links.json";
 
@@ -107,12 +108,9 @@ export function Setup({ onCancel }) {
   React.useEffect(() => setReached((r) => Math.max(r, step)), [step]);
   const [pw, setPw] = React.useState("");
   const [pw2, setPw2] = React.useState("");
-  const cores = navigator.hardwareConcurrency || 8;
-  const ram = navigator.deviceMemory ? Math.max(navigator.deviceMemory, 8) : 16;
-  const rec = recommendProfile(ram, cores);
-  const [profile, setProfile] = React.useState(rec);
+  const [profile, setProfile] = React.useState(recommendedLevel);
   const [custom, setCustom] = React.useState({ name: "Custom", kdf: "Argon2id", time: 4, memory: 128, threads: 4, salt: 32, nonce: 12, cipher: "AES-256-GCM" });
-  const [cipher, setCipher] = React.useState(PROFILES[rec].cipher);
+  const [cipher, setCipher] = React.useState(null); // null: the level's own
   const [spaces, setSpaces] = React.useState(["Personal", "Work"]);
   const [spaceInput, setSpaceInput] = React.useState("");
   const tidAvailable = !!(status.touchId && status.touchId.available);
@@ -133,7 +131,7 @@ export function Setup({ onCancel }) {
   const [finished, setFinished] = React.useState(false);
 
   const P = profile === "custom" ? custom : PROFILES[profile];
-  const chosenCipher = profile === "custom" ? custom.cipher : cipher;
+  const chosenCipher = profile === "custom" ? custom.cipher : cipher || P.cipher;
   const canNext = [passwordOk(pw, pw2), true, true, true, created, !email || !sent || (verified && (!recKey || savedKey))][step];
   const addSpace = () => { const n = spaceInput.trim(); if (n && !spaces.some((s) => s.toLowerCase() === n.toLowerCase())) setSpaces(spaces.concat([n])); setSpaceInput(""); };
 
@@ -175,29 +173,28 @@ export function Setup({ onCancel }) {
       <A.Callout tone="warning" title="APM cannot reset this password">{U.os("It never leaves this Mac and is never stored. Set up recovery after the vault is created so you have a way back in.")}</A.Callout>
     </div>,
     <div className="stack-20" key="sec">
-      <div className="hw"><A.Icon name="cpu" size={16} /><span>{U.os("This Mac has ")}<b>{cores} cores</b> and <b>{ram} GB</b> of memory, so APM recommends <b>{PROFILES[rec].name}</b>.</span></div>
-      <A.ChoiceGroup columns={1} label="Encryption profile">
-        {["standard", "hardened", "paranoid"].map((id) => { const p = PROFILES[id]; return (
-          <A.ChoiceTile variant="list" key={id} selected={profile === id} onClick={() => { setProfile(id); setCipher(p.cipher); }} icon={id === "standard" ? "shield" : id === "hardened" ? "shield-check" : "lock-keyhole"} title={p.name} badge={id === rec ? <A.Badge tone="accent" size="sm">Recommended</A.Badge> : null} description={p.blurb} meta={describe(p) + " · unlock " + p.unlock} />
-        ); })}
-        <A.ChoiceTile variant="list" selected={profile === "custom"} onClick={() => setProfile("custom")} icon="sliders-horizontal" title="Custom" description="Set Argon2id memory, time, threads, salt and nonce yourself." meta={profile === "custom" ? describe(custom) : null} />
-      </A.ChoiceGroup>
-      {profile === "custom" && (
-        <div className="custom-profile">
-          <A.Slider id="cp-mem" title="Memory" label="Memory" min={32} max={1024} step={32} value={custom.memory} onChange={(v) => setCustom({ ...custom, memory: v })} readout={(v) => v + " MiB"} />
-          <A.Slider id="cp-time" title="Time cost" label="Time" min={1} max={10} value={custom.time} onChange={(v) => setCustom({ ...custom, time: v })} readout={(v) => "t=" + v} />
-          <A.Slider id="cp-thr" title="Threads" label="Threads" min={1} max={16} value={custom.threads} onChange={(v) => setCustom({ ...custom, threads: v })} readout={(v) => "p=" + v} />
-          <div className="grid-2">
-            <A.Select label="Salt length" value={String(custom.salt)} onChange={(v) => setCustom({ ...custom, salt: Number(v) })} options={["16", "24", "32", "64"].map((x) => ({ value: x, label: x + " bytes" }))} />
-            <A.Select label="Nonce length" value={String(custom.nonce)} onChange={(v) => setCustom({ ...custom, nonce: Number(v) })} options={["12", "24"].map((x) => ({ value: x, label: x + " bytes" }))} />
-          </div>
+      <Levels value={profile} custom={profile === "custom" ? custom : null} onChange={setProfile} />
+      <A.Disclosure summary={P.kdf + " · " + chosenCipher}>
+        <div className="stack-16">
+          <A.FieldGroup>
+            <CipherRow value={chosenCipher} onChange={(v) => (profile === "custom" ? setCustom({ ...custom, cipher: v, nonce: v === "XChaCha20-Poly1305" ? 24 : custom.nonce }) : setCipher(v))} />
+            <A.SettingRow title="Custom profile" description="Set the Argon2id memory, time, threads, salt and nonce yourself.">
+              <A.Switch label="Custom profile" checked={profile === "custom"} onChange={(v) => setProfile(v ? "custom" : recommendedLevel())} />
+            </A.SettingRow>
+          </A.FieldGroup>
+          {profile === "custom" && (
+            <div className="custom-profile">
+              <A.Slider id="cp-mem" title="Memory" description="Per guess" label="Memory" min={32} max={1024} step={32} value={custom.memory} onChange={(v) => setCustom({ ...custom, memory: v })} readout={(v) => v + " MiB"} />
+              <A.Slider id="cp-time" title="Time cost" description="Passes over memory" label="Time cost" min={1} max={10} value={custom.time} onChange={(v) => setCustom({ ...custom, time: v })} readout={(v) => v} />
+              <A.Slider id="cp-thr" title="Threads" description="Run at once" label="Threads" min={1} max={16} value={custom.threads} onChange={(v) => setCustom({ ...custom, threads: v })} readout={(v) => v} />
+              <div className="grid-2">
+                <A.Select label="Salt length" value={String(custom.salt)} onChange={(v) => setCustom({ ...custom, salt: Number(v) })} options={["16", "24", "32", "64"].map((x) => ({ value: x, label: x + " bytes" }))} />
+                <A.Select label="Nonce length" value={String(custom.nonce)} onChange={(v) => setCustom({ ...custom, nonce: Number(v) })} options={["12", "24"].map((x) => ({ value: x, label: x + " bytes" }))} />
+              </div>
+            </div>
+          )}
         </div>
-      )}
-      <div className="stack-8">
-        <div className="label-row"><span className="apm-label">Cipher</span></div>
-        <A.SegmentedControl label="Cipher" options={CIPHERS.map((c) => ({ value: c.value, label: c.label }))} value={chosenCipher} onChange={(v) => (profile === "custom" ? setCustom({ ...custom, cipher: v, nonce: v === "XChaCha20-Poly1305" ? 24 : custom.nonce }) : setCipher(v))} />
-        <p className="help">{CIPHERS.find((c) => c.value === chosenCipher).note}</p>
-      </div>
+      </A.Disclosure>
     </div>,
     <div className="stack-20" key="spaces">
       <p className="help-lg">Spaces keep work and personal secrets apart. Every vault has a Default space; add as many as you like. You can rename or remove them later.</p>
@@ -229,7 +226,7 @@ export function Setup({ onCancel }) {
       <A.FieldGroup>
         <A.KeyValueList>
           <A.KeyValue label="Vault file" mono>{tildify(status.path)}</A.KeyValue>
-          <A.KeyValue label="Profile">{profile === "custom" ? "Custom" : P.name} <span className="muted">· {describe(P)}</span></A.KeyValue>
+          <A.KeyValue label="Encryption">{P.name} <span className="muted">· Unlocks in {unlockTime(P)}</span></A.KeyValue>
           <A.KeyValue label="Cipher" mono>{chosenCipher}</A.KeyValue>
           <A.KeyValue label="Spaces">{["Default"].concat(spaces).join(", ")}</A.KeyValue>
           <A.KeyValue label={U.os("Touch ID")}>{touchId && tidAvailable ? "On" : "Off"}</A.KeyValue>
@@ -261,7 +258,7 @@ export function Setup({ onCancel }) {
             <A.Overline>Your recovery key</A.Overline>
             <div className="reckey-value">{recKey}</div>
             <div className="reckey-actions">
-              <A.Button size="sm" icon="copy" onClick={() => act.copyValue(recKey, 60)}>Copy</A.Button>
+              <A.Button size="sm" icon="copy" onClick={() => act.copyValue(recKey)}>Copy</A.Button>
               <A.Button size="sm" icon="download" onClick={() => saveFile("APM-recovery-key.txt", "APM recovery key\n\n" + recKey + "\n\nVault: " + (disk ? disk.meta.name : "Personal vault") + "\nCreated: " + new Date().toLocaleString() + "\n", "text/plain")}>Save as file</A.Button>
             </div>
           </div>
@@ -274,7 +271,7 @@ export function Setup({ onCancel }) {
 
   const titles = [
     ["Create your master password", "The one password you will remember. It encrypts everything else."],
-    ["Choose how hard your key is to crack", "Argon2id makes every guess cost memory and time. More is safer and slower to unlock."],
+    ["Choose your encryption level", "Every level is secure. Stronger ones are harder to crack but unlock more slowly."],
     ["Organize with spaces", "Separate groups inside your vault, each with its own items."],
     ["Unlocking", "How APM opens, and when it locks itself."],
     ["Review and create", "Check the choices below. You can change all of them later."],

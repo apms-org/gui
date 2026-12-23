@@ -41,13 +41,12 @@ export function SpaceChip({ name, disk }) {
 export function itemMenu(it, disk, extra) {
   const t = getType(it.type);
   const pk = passwordKey(it.type);
-  const clip = disk.settings.clipboard;
   const keys = store.get().prefs.keys;
   const items = [];
-  if (t.primary && primaryValue(it)) items.push({ label: "Copy " + (t.fields.find((x) => x.key === t.primary) || { label: "secret" }).label.toLowerCase(), icon: "copy", kbd: K.kbd("copy-password", keys), onSelect: () => { copied(t.fields.find((x) => x.key === t.primary).label, primaryValue(it), true, clip); act.used(it.id); } });
-  if (it.f.username) items.push({ label: "Copy username", icon: "user", kbd: K.kbd("copy-username", keys), onSelect: () => copied("username", it.f.username, false, clip) });
+  if (t.primary && primaryValue(it)) items.push({ label: "Copy " + (t.fields.find((x) => x.key === t.primary) || { label: "secret" }).label.toLowerCase(), icon: "copy", kbd: K.kbd("copy-password", keys), onSelect: () => { copied(t.fields.find((x) => x.key === t.primary).label, primaryValue(it), true); act.used(it.id); } });
+  if (it.f.username) items.push({ label: "Copy username", icon: "user", kbd: K.kbd("copy-username", keys), onSelect: () => copied("username", it.f.username, false) });
   const tot = linkedTotp(disk, it) || (it.type === "totp" ? it : null);
-  if (tot) items.push({ label: "Copy one-time code", icon: "timer", kbd: K.kbd("copy-otp", keys), onSelect: async () => { const c = await A.totp(tot.f.secret.replace(/\s/g, "")); copied("one-time code", c, true, clip); } });
+  if (tot) items.push({ label: "Copy one-time code", icon: "timer", kbd: K.kbd("copy-otp", keys), onSelect: async () => { const c = await A.totp(tot.f.secret.replace(/\s/g, "")); copied("one-time code", c, true); } });
   const site = it.f.website || (Array.isArray(it.f.urls) ? it.f.urls.find(Boolean) : "");
   if (site) items.push({ label: "Open website", icon: "external-link", kbd: K.kbd("open-website", keys), onSelect: () => openUrl(site) });
   items.push({ separator: true });
@@ -79,7 +78,6 @@ export function Detail({ item: it }) {
   const tot = linkedTotp(disk, it);
   const login = linkedLogin(disk, it);
   const trust = trustFor(w, it.id);
-  const clip = disk.settings.clipboard;
   const ro = session.readonly;
   const fields = t.fields.filter((f) => f.key !== t.titleKey);
   return (
@@ -114,8 +112,8 @@ export function Detail({ item: it }) {
             ))}
             {issues.length > 2 && <A.Button variant="link" className="detail-more-issues" onClick={() => ui.go({ view: "watchtower", tab: "findings", item: it.id })}>{U.n(issues.length - 2, "more finding")} in Watchtower</A.Button>}
             <A.FieldGroup>
-              {fields.map((f) => <FieldView key={f.key} def={f} value={it.f[f.key]} item={it} clip={clip} onUseCode={(c) => act.useCode(it.id, c)} />)}
-              {tot && !tot.own && <A.SecretField label="One-time code" icon="timer" totp={tot.f.secret.replace(/\s/g, "")} onCopy={(l, v) => copied(l, v, true, clip)} extra={<A.IconButton icon="link-2" label={"From Authenticator: " + titleOf(tot)} onClick={() => ui.select(tot.id)} />} />}
+              {fields.map((f) => <FieldView key={f.key} def={f} value={it.f[f.key]} item={it} onUseCode={(c) => act.useCode(it.id, c)} />)}
+              {tot && !tot.own && <A.SecretField label="One-time code" icon="timer" totp={tot.f.secret.replace(/\s/g, "")} onCopy={(l, v) => copied(l, v, true)} extra={<A.IconButton icon="link-2" label={"From Authenticator: " + titleOf(tot)} onClick={() => ui.select(tot.id)} />} />}
               {login && <A.SecretField label="Used by" icon="link-2" value={<A.Button variant="link" onClick={() => ui.select(login.id)}>{titleOf(login)} login</A.Button>} copyable={false} />}
               {(it.passkeys || []).length > 0 && <PasskeyRows it={it} />}
               {!fields.some((f) => it.f[f.key] && (!Array.isArray(it.f[f.key]) || it.f[f.key].length)) && !tot && !(it.passkeys || []).length && <div className="fields-empty">No details yet. <A.Button variant="link" onClick={() => ui.edit(it.id)}>Add some</A.Button></div>}
@@ -191,7 +189,7 @@ function Versions({ it }) {
           const labels = changed.map((k) => defOf(k).label);
           return (
             <A.TimelineItem key={i} open={open === i} onToggle={() => setOpen(open === i ? null : i)}
-              summary={<><span className="grow">{listOf(labels)} changed</span><span className="muted small">{U.dateTime(v.ts)}</span></>}
+              summary={<><span className="grow">{listOf(labels)} {v.restored ? "restored" : "changed"}</span><span className="muted small">{U.dateTime(v.ts)}</span></>}
               actions={<A.Button size="sm" icon="rotate-ccw" onClick={() => restore(i)}>Restore this version</A.Button>}>
               <A.KeyValueList>
                 {changed.map((k) => <A.KeyValue key={k} label={defOf(k).label}>{isSecretKind(defOf(k).kind) ? "Replaced" : diffVal(v.f[k]) + " \u2192 " + diffVal(prev[k])}</A.KeyValue>)}

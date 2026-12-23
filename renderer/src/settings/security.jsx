@@ -3,10 +3,11 @@ import U from "../lib/util.js";
 import { useStore, A as act } from "../lib/store.js";
 import { ui } from "../lib/ui.js";
 import { register } from "../lib/registry.js";
-import { PROFILES, CIPHERS, describe } from "../lib/profiles.js";
+import { PROFILES, CIPHERS, describe, unlockTime, isSlow } from "../lib/profiles.js";
 import { NewPasswordFields, passwordOk } from "../screens/auth.jsx";
 import { Cli } from "../ui/kit.jsx";
-import { Card, Head, lockMinutes, lockSummary } from "./common.jsx";
+import { Levels, CipherRow } from "../ui/encryption.jsx";
+import { Card, Head } from "./common.jsx";
 
 const cx = U.cx;
 
@@ -28,18 +29,14 @@ export const profileOf = (meta) => {
   return { name: c.name || "Custom", kdf: c.kdf || "Argon2id", time: c.time || 3, memory: c.memory || 64, threads: c.threads || 2, salt: c.saltLen || c.salt || 16, nonce: c.nonceLen || c.nonce || 12, cipher: c.cipher || meta.cipher || "AES-256-GCM" };
 };
 const isCustom = (m) => m.profile === "custom";
-const estimate = (p) => p.kdf === "PBKDF2" ? 0.4 : Math.max(0.1, (p.time * p.memory) / (3 * 64) * 0.3);
-const fmtSec = (s) => s < 1 ? "about " + (Math.round(s * 10) / 10) + "s" : "about " + (Math.round(s * 10) / 10) + "s";
 
 export function Security() {
   const disk = useStore((s) => s.disk);
   const status = useStore((s) => s.status) || {};
   const st = disk.settings;
   const m = disk.meta;
-  const P = profileOf(m);
   const tid = status.touchId || {};
   const lastPw = disk.audit.find((e) => e.action === "MASTER_PASSWORD_CHANGED" || e.action === "RECOVERY_COMPLETED" || e.action === "PASSWORD_CHANGED");
-  const choose = (id) => { if (id === m.profile) return; ui.open("reencrypt", { profile: id }); };
   const touch = (v) => {
     if (!v) { ui.open("confirm", { title: U.os("Turn off Touch ID?"), description: U.os("The Keychain entry that holds your master password is deleted. pm and the app both ask for the password again.") + " " + noticeText(m), icon: "fingerprint", confirm: "Turn off", onConfirm: async () => { const r = await act.touchIdSet(false); if (r.ok) ui.toast({ title: U.os("Touch ID removed"), description: withNotice(U.os("The Keychain entry was deleted."), r.notice), icon: "fingerprint" }); else ui.toast({ title: r.error, tone: "danger" }); } }); return; }
     ui.open("touchid-setup");
@@ -58,40 +55,32 @@ export function Security() {
         {typeof m.lockoutAfter === "number" && <Lockout m={m} disk={disk} />}
       </Card>
       <VaultLock />
-      <Card title="Auto-lock and clipboard" flush cli="pm autolock">
-        <A.SettingRow icon="timer" title="Auto-lock" description={lockSummary(st) + " Set it for the app, pm and the browser extension in Sessions."}>
-          {!lockMinutes(st.inactivity) && !lockMinutes(st.sessionTimeout) && <A.Badge size="sm" tone="warning" icon="triangle-alert">{st.lockOnSleep ? "Only on sleep" : "Never locks"}</A.Badge>}
-          <A.Button size="sm" onClick={() => ui.go({ view: "settings", section: "sessions" })}>Change</A.Button>
-        </A.SettingRow>
-        <A.SettingRow icon="copy" title="Clear clipboard" description="After you copy a secret. Only clears it if it still holds what APM copied." htmlFor="clip"><A.Select id="clip" size="sm" value={String(st.clipboard)} onChange={(v) => act.settings({ clipboard: v })} options={[{ value: "10", label: "After 10 seconds" }, { value: "30", label: "After 30 seconds" }, { value: "90", label: "After 90 seconds" }, { value: "0", label: "Never" }]} /></A.SettingRow>
-      </Card>
-      <Card title="Encryption" flush footNote={<Cli cmd={"pm profile set " + (isCustom(m) ? "custom" : m.profile)} />} cli="pm cinfo"
-        footer={<A.Button size="sm" icon="sliders-horizontal" onClick={() => ui.open("profile-custom")} disabled={disk.readonly}>Custom profile…</A.Button>}>
-        <div className="apm-card-label">Profile</div>
-        <div className="apm-card-pad stack-12">
-          <span className="muted small">How hard each guess at your master password is. Higher profiles make every guess cost more memory and time, for you and for an attacker.</span>
-          <div className="choice-list">
-            {["standard", "hardened", "paranoid"].map((id) => {
-              const p = PROFILES[id];
-              return <A.ChoiceTile variant="list" key={id} selected={m.profile === id} onClick={() => choose(id)} disabled={disk.readonly} title={p.name} badge={id === "hardened" ? <A.Badge size="sm" tone="accent">Recommended</A.Badge> : null} description={p.blurb} meta={<span className="mono-small">{describe(p)} · unlock {p.unlock}</span>} />;
-            })}
-            {isCustom(m) && <A.ChoiceTile variant="list" selected onClick={() => ui.open("profile-custom")} title={P.name} badge={<A.Badge size="sm">Custom</A.Badge>} description="Your own parameters." meta={<span className="mono-small">{describe(P)} · unlock {fmtSec(estimate(P))}</span>} />}
-            {m.profile === "legacy" && <A.ChoiceTile variant="list" selected title="Legacy" badge={<A.Badge size="sm" tone="danger">Lowers Watchtower score</A.Badge>} description={PROFILES.legacy.blurb} meta={<span className="mono-small">{describe(PROFILES.legacy)}</span>} />}
-          </div>
-        </div>
-        <div className="apm-card-label">Cipher</div>
-        <div className="apm-card-pad stack-12">
-          <span className="muted small">Both are authenticated. Pick XChaCha20 if you move the vault between very different machines.</span>
-          <div className="cipher-grid">
-            {CIPHERS.map((c) => (
-              <A.ChoiceTile key={c.value} selected={m.cipher === c.value} disabled={disk.readonly} onClick={() => { if (m.cipher !== c.value) ui.open("reencrypt", { profile: m.profile, cipher: c.value }); }}
-                title={<span className="mono">{c.label}</span>} badge={m.cipher === c.value && <A.Badge size="sm" tone="success" dot>In use</A.Badge>} description={c.note} />
-            ))}
-          </div>
-          <span className="mono-small muted">{describe(P)} · {m.cipher} · {P.nonce}-byte nonce · {P.salt}-byte salt</span>
-        </div>
-      </Card>
+      <Encryption m={m} readonly={disk.readonly} />
     </>
+  );
+}
+
+// One choice, how long an unlock takes against how hard the vault is to crack.
+// Everything else (cipher, Argon2id numbers, pm commands) sits under Advanced.
+function Encryption({ m, readonly }) {
+  const P = profileOf(m);
+  const legacy = m.profile === "legacy";
+  const custom = isCustom(m);
+  const pick = (id) => { if (id === "custom") ui.open("profile-custom"); else if (id !== m.profile) ui.open("reencrypt", { profile: id, cipher: m.cipher }); };
+  return (
+    <Card title="Encryption" description="Your vault is always encrypted. Stronger levels are harder to crack but unlock more slowly.">
+      <div className="stack-12">
+        {legacy && <A.Callout tone="warning" title="This vault uses the old Legacy level">It is easier to crack and lowers your Watchtower score. Pick a level to upgrade.</A.Callout>}
+        <Levels value={m.profile} custom={custom ? P : null} onChange={pick} disabled={readonly} />
+      </div>
+      <A.Disclosure summary={P.kdf + " · " + m.cipher}>
+        <CipherRow value={m.cipher} disabled={readonly || legacy} onChange={(v) => ui.open("reencrypt", { profile: m.profile, cipher: v })} />
+        <A.SettingRow title="Key derivation" description={<span className="mono-small">{describe(P)} | {P.salt}-byte salt</span>}>
+          <A.Button size="sm" onClick={() => ui.open("profile-custom")} disabled={readonly}>{custom ? "Edit custom profile…" : "Custom profile…"}</A.Button>
+        </A.SettingRow>
+        <div className="enc-cli"><Cli cmd={custom ? "pm profile edit" : "pm profile set " + m.profile} /><Cli cmd="pm cinfo" /></div>
+      </A.Disclosure>
+    </Card>
   );
 }
 
@@ -229,38 +218,44 @@ function ChangePasswordDialog({ onClose }) {
   );
 }
 
+// Confirms a new level, cipher or custom profile, then encrypts the vault again.
 function ReencryptDialog({ profile, cipher, custom, onClose }) {
   const disk = useStore((s) => s.disk);
   const m = disk.meta;
   const from = profileOf(m);
-  const to = custom || (profile === "custom" ? from : PROFILES[profile]);
-  const toCipher = cipher || (custom ? custom.cipher : profile === m.profile ? m.cipher : to.cipher);
-  const [phase, setPhase] = React.useState("ask");
+  const to = custom || (profile === m.profile ? from : PROFILES[profile]);
+  const name = profile === m.profile && !custom ? cipher : to.name;
+  const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState(null);
+  const same = unlockTime(from) === unlockTime(to);
   const run = async () => {
-    setPhase("run"); setErr(null);
-    const c = custom || (profile === "custom" ? from : null);
-    const r = await act.setProfile(profile === "custom" || custom ? "custom" : profile, c ? { name: c.name || "Custom", kdf: "Argon2id", time: c.time, memory: c.memory, threads: c.threads, saltLen: c.salt, nonceLen: c.nonce, cipher: toCipher } : null, toCipher);
-    if (!r.ok) { setPhase("ask"); setErr(r.error); return; }
-    setPhase("done");
+    setBusy(true); setErr(null);
+    const r = await act.setProfile(profile, profile === "custom" ? { name: to.name, kdf: "Argon2id", time: to.time, memory: to.memory, threads: to.threads, saltLen: to.salt, nonceLen: to.nonce, cipher } : null, cipher);
+    if (!r.ok) { setBusy(false); setErr(r.error); return; }
+    ui.toast({ title: "Switched to " + name, description: withNotice("Your vault was encrypted again.", r.notice), icon: "shield-check" });
+    onClose();
   };
   const row = (label, a, b) => <A.TableRow><span className="cmp-l">{label}</span><span className="mono-small">{a}</span><A.Icon name="arrow-right" size={12} className="muted" /><span className={cx("mono-small", a !== b && "cmp-new")}>{b}</span></A.TableRow>;
   return (
-    <A.Dialog open onClose={phase === "run" ? undefined : onClose} size="md" icon={phase === "done" ? "circle-check" : "shield"} tone={phase === "done" ? "success" : undefined}
-      title={phase === "done" ? "Vault re-encrypted" : "Re-encrypt with " + (to.name || "custom") + "?"}
-      description={phase === "done" ? withNotice("Unlocks now take " + fmtSec(estimate(to)) + ".", m.noticeEmail) : "Every item is decrypted and encrypted again with new parameters. Keep the app open until it finishes. " + noticeText(m)}
-      footer={phase === "ask" ? <><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" onClick={run}>Re-encrypt vault</A.Button></> : phase === "done" ? <A.Button variant="primary" onClick={onClose}>Done</A.Button> : null}>
-      <A.Table className="cmp" variant="inset">
-        {row("Key derivation", from.kdf, to.kdf)}
-        {row("Time cost", String(from.time), String(to.time))}
-        {row("Memory", from.memory ? from.memory + " MiB" : "none", to.memory ? to.memory + " MiB" : "none")}
-        {row("Threads", String(from.threads), String(to.threads))}
-        {row("Cipher", m.cipher, toCipher)}
-        {row("Unlock time", fmtSec(estimate(from)), fmtSec(estimate(to)))}
-      </A.Table>
-      {phase === "run" && <A.KeyDerivation title={"Re-encrypting " + U.n(disk.items.length, "item")} detail={describe(to)} />}
-      {phase === "ask" && to.memory >= 512 && <A.Callout tone="warning" title="Needs 512 MiB free to unlock">Older or busy machines may take several seconds. pm on a small VPS may fail to unlock.</A.Callout>}
-      {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
+    <A.Dialog open onClose={busy ? undefined : onClose} size="md" icon="shield" title={"Switch to " + name + "?"}
+      description={"APM encrypts your whole vault again. Keep the app open until it finishes. " + (same ? "Unlocking takes as long as before." : "Unlocking will take " + unlockTime(to) + " instead of " + unlockTime(from) + ".")}
+      footer={<><A.Button onClick={onClose} disabled={busy}>Cancel</A.Button><A.Button variant="primary" loading={busy} onClick={run}>Switch</A.Button></>}>
+      <div className="stack-12">
+        {!busy && to.memory >= 512 && to.memory > from.memory && <A.Callout tone="warning" title={"Unlocking will need " + to.memory + " MiB of free memory"}>An older phone or a small server that opens this vault may be slow or fail to unlock it.</A.Callout>}
+        <NoticeHint m={m} />
+        {busy ? <A.KeyDerivation title="Encrypting your vault" detail={describe(to)} /> : (
+          <A.Disclosure title="Details">
+            <A.Table className="cmp" variant="inset">
+              {row("Key derivation", from.kdf, to.kdf)}
+              {row("Time cost", from.time.toLocaleString(), to.time.toLocaleString())}
+              {row("Memory", from.memory ? from.memory + " MiB" : "none", to.memory + " MiB")}
+              {row("Threads", String(from.threads), String(to.threads))}
+              {row("Cipher", m.cipher, cipher)}
+            </A.Table>
+          </A.Disclosure>
+        )}
+        {err && <A.Hint tone="danger" icon="triangle-alert">{err}</A.Hint>}
+      </div>
     </A.Dialog>
   );
 }
@@ -268,14 +263,12 @@ function ReencryptDialog({ profile, cipher, custom, onClose }) {
 function CustomProfileDialog({ onClose }) {
   const disk = useStore((s) => s.disk);
   const base = isCustom(disk.meta) ? profileOf(disk.meta) : PROFILES.hardened;
-  const [p, setP] = React.useState({ name: isCustom(disk.meta) ? base.name : "My profile", kdf: "Argon2id", time: base.time, memory: base.memory, threads: base.threads, salt: base.salt, nonce: base.nonce, cipher: base.cipher, unlock: "" });
+  const [p, setP] = React.useState({ name: isCustom(disk.meta) ? base.name : "My profile", kdf: "Argon2id", time: base.time, memory: base.memory, threads: base.threads, salt: base.salt, nonce: base.nonce, cipher: disk.meta.cipher });
   const set = (k) => (v) => setP(Object.assign({}, p, { [k]: v }, k === "cipher" ? { nonce: v === "XChaCha20-Poly1305" ? 24 : 12 } : {}));
-  const est = estimate(p);
-  const tone = est > 2.5 ? "warning" : "success";
   return (
     <A.Dialog open onClose={onClose} size="md" icon="sliders-horizontal" title="Custom profile" description="Same knobs as pm profile create. Parameters are stored in the vault header so any copy of pm can unlock it."
-      footerStart={<span className={cx("est", "is-" + tone)}><A.Icon name="timer" size={13} />Unlock {fmtSec(est)} on this Mac</span>}
-      footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" disabled={!p.name.trim()} onClick={() => ui.open("reencrypt", { profile: "custom", custom: Object.assign({}, p, { name: p.name.trim(), unlock: fmtSec(est) }) })}>Continue</A.Button></>}>
+      footerStart={<span className={cx("est", isSlow(p) && "is-warning")}><A.Icon name="timer" size={13} />Unlocks in {unlockTime(p)}</span>}
+      footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" disabled={!p.name.trim()} onClick={() => ui.open("reencrypt", { profile: "custom", cipher: p.cipher, custom: Object.assign({}, p, { name: p.name.trim() }) })}>Continue</A.Button></>}>
       <div className="stack-16">
         <A.Input label="Name" value={p.name} onChange={(e) => set("name")(e.target.value)} maxLength={32} />
         <Knob label="Time cost" hint="Passes over memory" min={1} max={10} value={p.time} onChange={set("time")} fmt={(v) => v} />
@@ -283,7 +276,7 @@ function CustomProfileDialog({ onClose }) {
         <Knob label="Parallelism" hint="Threads" min={1} max={8} value={p.threads} onChange={set("threads")} fmt={(v) => v} />
         <div className="grid-2">
           <A.Select label="Salt" value={String(p.salt)} onChange={(v) => set("salt")(Number(v))} options={[{ value: "16", label: "16 bytes" }, { value: "32", label: "32 bytes" }]} />
-          <A.Select label="Cipher" value={p.cipher} onChange={set("cipher")} options={CIPHERS.map((c) => ({ value: c.value, label: c.label }))} />
+          <A.Select label="Cipher" value={p.cipher} onChange={set("cipher")} options={CIPHERS} />
         </div>
       </div>
     </A.Dialog>

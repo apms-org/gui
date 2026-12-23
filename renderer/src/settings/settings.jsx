@@ -9,17 +9,18 @@ import { Sessions } from "./sessions.jsx";
 import { Appearance } from "./appearance.jsx";
 import { Passkeys } from "./passkeys.jsx";
 import { AiAccess } from "./ai.jsx";
-import { ImportExport, Developer, Maintenance } from "./data.jsx";
+import { ImportExport } from "./data.jsx";
+import { Maintenance } from "./maintenance.jsx";
 import { Autofill } from "./autofill.jsx";
 import { AccountSync } from "./account.jsx";
 
 const cx = U.cx;
 
-const DESKTOP_ONLY = ["passkeys", "ai", "developer"];
+const DESKTOP_ONLY = ["passkeys", "ai"];
 
 const BASE_SECTIONS = [
   { group: "Vault", items: [
-    { id: "general", label: "General", icon: "settings", keys: "name path version update behavior copy confirm density" },
+    { id: "general", label: "General", icon: "settings", keys: "name path version update behavior copy confirm density pm command line terminal install" },
     { id: "security", label: "Security", icon: "shield", keys: "master password touch id clipboard profile argon2 cipher encryption wrong attempts lockout require recovery vault lock photos videos audio media gate" },
     { id: "recovery", label: "Recovery", icon: "life-buoy", keys: "email recovery key codes passkey quorum trustee shares forgot" },
     { id: "sessions", label: "Sessions", icon: "clock", keys: "auto lock autolock auto-lock inactivity idle sleep never timeout maximum unlock read-only ephemeral agent ci session revoke terminal" }
@@ -36,12 +37,11 @@ const BASE_SECTIONS = [
   ] },
   { group: "Data", items: [
     { id: "import", label: "Import and export", icon: "arrow-up-down", keys: "import export csv json bitwarden 1password backup" },
-    { id: "developer", label: "Developer", icon: "terminal", keys: "inject env apminject shell cli zsh completions command line pm install uninstall terminal engine path usr local bin" },
-    { id: "maintenance", label: "Maintenance", icon: "eraser", keys: "cleanup prune storage destroy reset danger" }
+    { id: "maintenance", label: "Maintenance", icon: "eraser", keys: "clean up cleanup check problems verify integrity signatures history versions snapshots squash prune storage space clear destroy delete vault reset danger" }
   ] },
   { group: null, items: [{ id: "about", label: "About", icon: "info", keys: "version license shortcuts source documentation" }] }
 ];
-// Phones have no browser extension bridge, MCP or pm command, and add the
+// Phones have no browser extension bridge or MCP, and add the
 // phone's autofill service.
 export const SECTIONS = U.mobile
   ? [{ group: U.ios ? "This iPhone" : "This phone", items: [{ id: "autofill", label: "Autofill", icon: "key-round", keys: U.ios ? "autofill fill passwords keychain safari ios save login password one-time code" : "autofill fill default service chrome android save login password one-time code" }] }]
@@ -67,7 +67,7 @@ export function Settings({ theme, onTheme }) {
     general: <General />, security: <Security />, recovery: <RecoverySettings />, sessions: <Sessions />,
     appearance: <Appearance theme={theme} onTheme={onTheme} />, spaces: <SpacesSettings />, alerts: <Alerts />,
     passkeys: <Passkeys />, ai: <AiAccess />,
-    import: <ImportExport />, developer: <Developer />, maintenance: <Maintenance />, about: <About />,
+    import: <ImportExport />, maintenance: <Maintenance />, about: <About />,
     autofill: <Autofill />,
     account: <AccountSync />
   }[cur];

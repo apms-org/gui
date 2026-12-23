@@ -21,7 +21,7 @@ const AUDIT_GROUPS = [
   { value: "all", label: "All" },
   { value: "access", label: "Unlocks", test: (a) => /UNLOCK|LOCK|ANOMALY|READONLY|SESSION|EPHEMERAL/.test(a) },
   { value: "watchtower", label: "Watchtower", test: (a) => /WATCHTOWER|ACTIVITY|BREACH_CHECK|ITEM_MARKED|TRUST_VIEWED|ANOMALY/.test(a) },
-  { value: "changes", label: "Changes", test: (a) => /SAVED|LGIT|PROFILE|SETTINGS|IMPORT|EXPORT|CLEANUP|PASSWORD|POLICY|INJECT/.test(a) },
+  { value: "changes", label: "Changes", test: (a) => /SAVED|RESTORED|LGIT|PROFILE|SETTINGS|IMPORT|EXPORT|CLEANUP|PASSWORD|POLICY|INJECT/.test(a) },
   { value: "ai", label: "AI", test: (a) => /MCP/.test(a) },
   { value: "recovery", label: "Recovery", test: (a) => /RECOVERY|TOUCHID|MASTER|PASSKEY|BRIDGE/.test(a) }
 ];
@@ -47,7 +47,7 @@ export function History() {
             <A.Button size="sm" icon="undo-2" kbd={["⌘", "Z"]} onClick={undo} disabled={disk.commits.length < 2 || disk.readonly}>Undo last change</A.Button>
             <A.Menu align="end" width={220} trigger={<A.IconButton icon="ellipsis" label="More history actions" tip={false} variant="secondary" size="md" />} items={[
               { label: "Reset to HEAD", icon: "rotate-ccw", onSelect: reset },
-              { label: "Squash history…", icon: "archive", onSelect: () => ui.open("squash") },
+              { label: "Clear old versions…", icon: "archive", onSelect: () => ui.open("squash") },
               { label: "Prune snapshots", icon: "eraser", onSelect: prune }
             ]} />
           </>}>
@@ -136,12 +136,12 @@ function Events() {
   const rows = disk.history.filter((e) => a === "all" || e.action === a);
   return (
     <div className="stack-12">
-      <div className="chips">{["all", "ADD", "EDIT", "GET", "DEL"].map((x) => <A.Chip key={x} selected={a === x} onClick={() => setA(x)}>{x === "all" ? "All" : x}</A.Chip>)}</div>
+      <div className="chips">{["all", "ADD", "EDIT", "RESTORE", "GET", "DEL"].map((x) => <A.Chip key={x} selected={a === x} onClick={() => setA(x)}>{x === "all" ? "All" : x}</A.Chip>)}</div>
       <A.Table className="audit" hover>
         {rows.slice(0, 200).map((e, i) => (
           <A.TableRow key={i}>
             <span className="audit-time">{U.dateTime(e.ts)}</span>
-            <span><A.Badge size="sm" tone={e.action === "DEL" ? "danger" : e.action === "ADD" ? "success" : e.action === "MERGE" || e.action === "EDIT" ? "accent" : "neutral"}>{e.action}</A.Badge></span>
+            <span><A.Badge size="sm" tone={e.action === "DEL" ? "danger" : e.action === "ADD" ? "success" : e.action === "MERGE" || e.action === "EDIT" || e.action === "RESTORE" ? "accent" : "neutral"}>{e.action}</A.Badge></span>
             <span className="audit-details">{e.identifier}</span>
             <span className="audit-who">{e.category === "space" ? "Space" : TYPE_IDS.has(e.category) ? getType(e.category).label : String(e.category || "").toLowerCase()}</span>
             <A.Icon name={e.verified === false ? "triangle-alert" : "check-check"} size={13} className={e.verified === false ? "broken-ic" : "verified-ic"} />
@@ -153,15 +153,25 @@ function Events() {
   );
 }
 
+// pm lgit squash. One history file serves every vault on this computer, so the
+// count comes from verify, which sees all of them.
 function SquashDialog({ onClose }) {
   const disk = useStore((s) => s.disk);
-  const [keep, setKeep] = React.useState(10);
-  const drop = Math.max(0, disk.commits.length - keep);
+  const own = disk.commits.length;
+  const [total, setTotal] = React.useState(own);
+  const [keep, setKeep] = React.useState(() => own > 10 ? 10 : Math.max(1, Math.ceil(own / 2)));
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => { let live = true; act.verify().then((r) => { if (live && r.total) setTotal(r.total); }); return () => { live = false; }; }, []);
+  const drop = Math.max(0, total - keep);
+  const shared = total > own;
+  const last = disk.commits[keep - 1];
+  const clear = async () => { setBusy(true); const r = await act.squash(keep); setBusy(false); if (!r.ok) return; ui.toast({ title: "Deleted " + U.n(drop, "old version") }); onClose(); };
   return (
-    <A.Dialog open onClose={onClose} size="sm" icon="archive" tone="warning" title="Squash history" description="Keeps the newest commits and deletes the rest with their snapshots. The remaining chain is re-linked and re-signed."
-      footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="primary" disabled={!drop} onClick={async () => { const r = await act.squash(keep); if (r.ok) ui.toast({ title: "History squashed", description: drop + " older commit" + (drop === 1 ? "" : "s") + " removed" }); onClose(); }}>Squash {drop} commit{drop === 1 ? "" : "s"}</A.Button></>}>
-      <A.Slider id="sq" title="Keep the last" label="Commits to keep" min={1} max={Math.max(2, Math.min(100, disk.commits.length))} value={keep} onChange={setKeep} readout />
-      <p className="help">{disk.commits.length} commits now. You will not be able to restore anything older than {disk.commits[Math.min(keep, disk.commits.length) - 1] ? U.date(disk.commits[Math.min(keep, disk.commits.length) - 1].ts) : "today"}.</p>
+    <A.Dialog open onClose={onClose} size="sm" icon="history" title="Clear old versions" description="Deletes older copies of the vault for good. Your items stay as they are."
+      footer={<><A.Button onClick={onClose}>Cancel</A.Button><A.Button variant="danger" disabled={!drop} loading={busy} onClick={clear}>{drop ? "Delete " + U.n(drop, "version") : "Nothing to delete"}</A.Button></>}>
+      <A.Slider id="sq" title="Keep the newest" label="Versions to keep" min={1} max={Math.max(2, Math.min(100, total))} value={keep} onChange={setKeep} readout />
+      {shared ? <A.Hint tone="warning" icon="triangle-alert">{U.os("Other vaults on this Mac share this history. APM keeps the newest " + keep + " across all of them.")}</A.Hint>
+        : drop > 0 && last && <p className="help">You won’t be able to go back further than {U.dateTime(last.ts)}.</p>}
     </A.Dialog>
   );
 }

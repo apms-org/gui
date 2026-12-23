@@ -101,6 +101,8 @@ export const TYPES = [
 
   { id: "document", label: "Document", plural: "Documents", icon: "file-lock-2", cat: "media", titleKey: "name", primary: "password",
     blurb: "A file sealed with its own password.",
+    // Documents are Vault files now; kept so old records still render.
+    retired: true,
     fields: [f("name", "Name", "text", { required: true, placeholder: "Lease agreement" }), f("file", "File", "file", { required: true, accept: "*" }), f("password", "Document password", "password", { icon: "key-round", hint: "Needed to open the file, in addition to your vault." }), f("tags", "Tags", "tags", { icon: "tag" }), f("expiry", "Expires", "date", { icon: "calendar" })],
     sub: (x) => x.file ? x.file.name + " · " + fmtBytes(x.file.size) : "" },
   { id: "photo", label: "Photo", plural: "Photos", icon: "image", cat: "media", titleKey: "name", primary: null,
@@ -114,6 +116,10 @@ export const TYPES = [
   { id: "video", label: "Video", plural: "Video", icon: "video", cat: "media", titleKey: "name", primary: null,
     blurb: "A video stored inside the vault.",
     fields: [f("name", "Name", "text", { required: true, placeholder: "Safe combination" }), f("file", "Video file", "file", { required: true, accept: "video/*" })],
+    sub: (x) => x.file ? x.file.name + " · " + fmtBytes(x.file.size) : "" },
+  { id: "file", label: "File", plural: "Files", icon: "file", cat: "media", titleKey: "name", primary: null,
+    blurb: "Any other file: a PDF, an archive, a binary.",
+    fields: [f("name", "Name", "text", { required: true, placeholder: "Tax return" }), f("file", "File", "file", { required: true })],
     sub: (x) => x.file ? x.file.name + " · " + fmtBytes(x.file.size) : "" }
 ];
 
@@ -139,6 +145,5 @@ export const primaryValue = (it) => {
   return Array.isArray(v) ? v.join("\n") : v || "";
 };
 export const EXPORTABLE = ["password", "totp", "token", "note", "apikey", "ssh_key", "wifi", "recovery"];
-export const INJECT = { password: "password", totp: "secret", token: "token", note: "content", apikey: "key", ssh_key: "private_key", wifi: "password", recovery: "codes", certificate: "private_key", cloud: "secret_key", docker: "token", ssh_config: "private_key" };
 export const fmtSize = fmtBytes;
 export const byAi = (it) => it.source === "ai" || String(it.createdBy || "").toLowerCase() === "ai";

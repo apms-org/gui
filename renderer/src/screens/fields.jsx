@@ -7,10 +7,9 @@ import { GeneratorPopover } from "./generator.jsx";
 
 const cx = U.cx;
 
-export function copied(label, value, secret, clip) {
-  const secs = clip == null || clip === "" ? 30 : Number(clip);
-  act.copyValue(value, secret ? secs : 0);
-  ui.toast({ title: "Copied " + String(label).toLowerCase(), description: secret ? null : String(value).length > 42 ? String(value).slice(0, 42) + "…" : String(value), countdown: secret && secs ? secs : 0, tone: "success" });
+export function copied(label, value, secret) {
+  act.copyValue(value);
+  ui.toast({ title: "Copied " + String(label).toLowerCase(), description: secret ? null : String(value).length > 42 ? String(value).slice(0, 42) + "…" : String(value), tone: "success" });
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,8 +24,8 @@ function parseEnv(s) {
   return String(s || "").split(/\n|,(?=\s*[A-Za-z_][A-Za-z0-9_]*=)/).map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.indexOf("="); return i > 0 ? { k: x.slice(0, i).trim(), v: x.slice(i + 1).trim() } : { k: x, v: "" }; });
 }
 
-export function FieldView({ def, value, item, clip, onUseCode }) {
-  const onCopy = (label, v) => { copied(label, v, isSecretKind(def.kind), clip); };
+export function FieldView({ def, value, item, onUseCode }) {
+  const onCopy = (label, v) => { copied(label, v, isSecretKind(def.kind)); };
   const k = def.kind;
   if (value == null || value === "" || (Array.isArray(value) && !value.length)) return null;
   if (k === "totp") return <A.SecretField label="One-time code" icon={def.icon} totp={value} onCopy={onCopy} />;
@@ -41,7 +40,7 @@ export function FieldView({ def, value, item, clip, onUseCode }) {
   if (k === "secretDate") {
     // Revealed it reads as a date; the copy is the stored YYYY-MM-DD.
     const shown = ISO_DATE.test(value) ? U.date(new Date(value + "T00:00:00").getTime()) : String(value);
-    return <A.SecretField label={def.label} icon={def.icon} value={shown} secret copy={() => copied(def.label, String(value), true, clip)} />;
+    return <A.SecretField label={def.label} icon={def.icon} value={shown} secret copy={() => copied(def.label, String(value), true)} />;
   }
   if (k === "secretBlock") return <A.SecretField label={def.label} icon={def.icon} value={String(value)} secret multiline onCopy={onCopy} />;
   if (k === "multiline") return <A.SecretField label={def.label} icon={def.icon} value={String(value)} multiline onCopy={onCopy} />;
@@ -60,30 +59,30 @@ export function FieldView({ def, value, item, clip, onUseCode }) {
     return (
       <div className="apm-sf is-block">
         <div className="apm-sf-label"><A.Icon name={def.icon} size={14} /><span>{def.label}</span></div>
-        <div className="apm-sf-body"><A.Table className="env-list" variant="inset">{rows.map((r) => <EnvRow key={r.k} k={r.k} v={r.v} clip={clip} />)}</A.Table></div>
-        <div className="apm-sf-actions"><A.IconButton icon="copy" label="Copy as .env" onClick={() => copied(".env", rows.map((r) => r.k + "=" + r.v).join("\n"), true, clip)} /></div>
+        <div className="apm-sf-body"><A.Table className="env-list" variant="inset">{rows.map((r) => <EnvRow key={r.k} k={r.k} v={r.v} />)}</A.Table></div>
+        <div className="apm-sf-actions"><A.IconButton icon="copy" label="Copy as .env" onClick={() => copied(".env", rows.map((r) => r.k + "=" + r.v).join("\n"), true)} /></div>
       </div>
     );
   }
-  if (k === "custom") return customFields(value).map((x, i) => <A.SecretField key={i} label={x.label || "Field " + (i + 1)} icon={i === 0 ? def.icon : null} value={String(x.value || "")} secret={!!x.hidden} onCopy={(l, v) => copied(l, v, !!x.hidden, clip)} />);
-  if (k === "codes") return <CodesView def={def} codes={value} used={item.f.used || []} clip={clip} onUse={onUseCode} />;
+  if (k === "custom") return customFields(value).map((x, i) => <A.SecretField key={i} label={x.label || "Field " + (i + 1)} icon={i === 0 ? def.icon : null} value={String(x.value || "")} secret={!!x.hidden} onCopy={(l, v) => copied(l, v, !!x.hidden)} />);
+  if (k === "codes") return <CodesView def={def} codes={value} used={item.f.used || []} onUse={onUseCode} />;
   if (k === "note") return <NoteView value={value} item={item} />;
   if (k === "file") return <FileView def={def} file={value} item={item} />;
   return <A.SecretField label={def.label} icon={def.icon} value={String(value)} mono={def.mono} onCopy={onCopy} />;
 }
 
-function EnvRow({ k, v, clip }) {
+function EnvRow({ k, v }) {
   const [shown, setShown] = React.useState(false);
   return (
     <A.TableRow>
       <span className="envkey">{k}</span>
-      <span className={cx("envval", !shown && "is-masked")} onClick={() => copied(k, v, true, clip)} title="Click to copy">{shown ? v : "•".repeat(Math.min(Math.max(v.length, 8), 16))}</span>
+      <span className={cx("envval", !shown && "is-masked")} onClick={() => copied(k, v, true)} title="Click to copy">{shown ? v : "•".repeat(Math.min(Math.max(v.length, 8), 16))}</span>
       <A.IconButton icon={shown ? "eye-off" : "eye"} label={shown ? "Hide" : "Reveal"} size="xs" onClick={() => setShown(!shown)} />
     </A.TableRow>
   );
 }
 
-function CodesView({ def, codes, used, clip, onUse }) {
+function CodesView({ def, codes, used, onUse }) {
   const [shown, setShown] = React.useState(false);
   const left = codes.filter((c) => !used.includes(c)).length;
   return (
@@ -94,7 +93,7 @@ function CodesView({ def, codes, used, clip, onUse }) {
         <div className="codes">
           {codes.map((c) => { const u = used.includes(c); return (
             <div key={c} className={cx("code", u && "is-used")}>
-              <span className="code-v" onClick={() => !u && copied("recovery code", c, true, clip)}>{shown || u ? c : "•••••-•••••"}</span>
+              <span className="code-v" onClick={() => !u && copied("recovery code", c, true)}>{shown || u ? c : "•••••-•••••"}</span>
               {!u ? <A.Tooltip label="Mark as used"><button type="button" className="code-use" aria-label={"Mark " + c + " as used"} onClick={() => onUse && onUse(c)}><A.Icon name="check" size={12} /></button></A.Tooltip> : <span className="code-used">Used</span>}
             </div>
           ); })}
@@ -102,7 +101,7 @@ function CodesView({ def, codes, used, clip, onUse }) {
       </div>
       <div className="apm-sf-actions" style={{ opacity: 1 }}>
         <A.IconButton icon={shown ? "eye-off" : "eye"} label={shown ? "Hide codes" : "Reveal codes"} onClick={() => setShown(!shown)} />
-        <A.IconButton icon="copy" label="Copy unused codes" onClick={() => copied("unused codes", codes.filter((c) => !used.includes(c)).join("\n"), true, clip)} />
+        <A.IconButton icon="copy" label="Copy unused codes" onClick={() => copied("unused codes", codes.filter((c) => !used.includes(c)).join("\n"), true)} />
       </div>
     </div>
   );

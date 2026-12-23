@@ -31,8 +31,7 @@ contextBridge.exposeInMainWorld("apmNative", {
     };
   },
   clipboard: {
-    write: (text, opts) => invoke("apm:clipboard-write", text, opts || {}),
-    clear: () => invoke("apm:clipboard-clear")
+    write: (text) => invoke("apm:clipboard-write", text)
   },
   dialog: {
     save: (opts) => invoke("apm:dialog-save", opts || {}),
@@ -41,6 +40,8 @@ contextBridge.exposeInMainWorld("apmNative", {
   files: {
     write: (path, data, opts) => invoke("apm:files-write", path, data, opts || {}),
     read: (path) => invoke("apm:files-read", path),
+    // A picture Chromium can't decode (HEIC), as a small JPEG made by the OS.
+    thumbnail: (path, edge) => invoke("apm:files-thumbnail", path, edge),
     // The path of a file dropped on the window, for media.add.
     pathFor: (file) => { try { return webUtils.getPathForFile(file) || ""; } catch (err) { return ""; } }
   },

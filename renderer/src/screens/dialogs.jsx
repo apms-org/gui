@@ -37,7 +37,8 @@ function NewItemDialog({ type: initial, onClose }) {
   const dir = React.useRef(initial ? "none" : "none");
   const pick = (id) => { dir.current = id ? "fwd" : "back"; setType(id); setErr(null); };
   React.useEffect(() => { if (t) { const init = {}; t.fields.forEach((x) => { if (x.kind === "select") init[x.key] = x.options[0]; if (x.key === "port") init.port = "22"; }); setF(init); } }, [type]);
-  const shown = TYPES.filter((x) => !q || (x.label + " " + x.plural + " " + x.blurb).toLowerCase().includes(q.toLowerCase()));
+  const offered = TYPES.filter((x) => !x.retired);
+  const shown = offered.filter((x) => !q || (x.label + " " + x.plural + " " + x.blurb).toLowerCase().includes(q.toLowerCase()));
   const save = async () => {
     if (busy) return;
     const miss = t.fields.find((x) => x.required && (f[x.key] == null || f[x.key] === "" || (Array.isArray(f[x.key]) && !f[x.key].length)));
@@ -57,7 +58,7 @@ function NewItemDialog({ type: initial, onClose }) {
     return (
       <A.Dialog open onClose={onClose} size="lg" className="newitem-dialog" title="New item" description="Choose what you are saving. Each type has its own fields." bodyClassName="picker-body">
         <div key="grid" className={"newitem-pane newitem-grid is-" + dir.current} onKeyDown={(e) => { if (e.key === "ArrowDown" && e.target.tagName === "INPUT") { const b = document.querySelector(".picker .picker-item"); if (b) { e.preventDefault(); b.focus(); } } }}>
-          <A.SearchField placeholder={"Search " + TYPES.length + " types"} value={q} onChange={setQ} shortcut={null} autoFocus data-autofocus />
+          <A.SearchField placeholder={"Search " + offered.length + " types"} value={q} onChange={setQ} shortcut={null} autoFocus data-autofocus />
           <TypePicker key={q} shown={shown} onPick={pick} />
         </div>
       </A.Dialog>

@@ -15,7 +15,7 @@ export function GeneratorPanel({ onUse, compact, useLabel = "Use password" }) {
   const use = () => { history.unshift({ v: value, ts: Date.now() }); if (history.length > 8) history.length = 8; if (store.get().disk) act.audit("PASSWORD_GENERATED", o.mode === "random" ? o.length + " characters" : o.mode === "pin" ? o.pinLength + "-digit PIN" : o.words + "-word passphrase"); onUse && onUse(value); };
   return (
     <A.Generator value={value} options={o} onChange={set} onRegenerate={() => setValue(U.generate(o))} regenerateKbd="R" compact={compact}
-      onCopy={(v) => copied("password", v, true, (store.get().disk || { settings: {} }).settings.clipboard)}
+      onCopy={(v) => copied("password", v, true)}
       strength={{ score: s.score, bits: s.bits, detail: U.crackPhrase(s.bits) }} onUse={onUse && use} useLabel={useLabel} />
   );
 }
@@ -50,7 +50,7 @@ export function GeneratorDialog({ onClose }) {
   return (
     <A.Dialog open onClose={onClose} title="Password generator" description="Generated locally with the system's secure random source. Nothing is saved until you use it." size="md" icon="dices"
       footerStart={<span>The CLI's <A.Code>pm gen</A.Code> covers length only. Passphrases and PINs are app only.</span>}>
-      <GeneratorPanel onUse={(v) => { copied("password", v, true, (store.get().disk || { settings: {} }).settings.clipboard); force(); }} useLabel="Copy and keep" />
+      <GeneratorPanel onUse={(v) => { copied("password", v, true); force(); }} useLabel="Copy and keep" />
       {history.length > 0 && (
         <div className="gen-history">
           <A.Overline className="gen-history-h">This session</A.Overline>
