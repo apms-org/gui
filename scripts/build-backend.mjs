@@ -150,6 +150,8 @@ if (!has("go")) {
 const source = resolveSource();
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const env = { ...process.env, CGO_ENABLED: process.env.CGO_ENABLED || "0" };
+// A go.work in a parent folder would change, or stop, a release build.
+if (RELEASE) env.GOWORK = "off";
 if (goarch) env.GOARCH = goarch;
 if (goos) env.GOOS = goos;
 
