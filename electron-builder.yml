@@ -11,8 +11,10 @@ files:
   - dist/**/*
   - package.json
 
+# scripts/release.mjs builds pm for each architecture into its own folder. A
+# universal Mac app joins the two.
 extraResources:
-  - from: bin
+  - from: bin/${arch}
     to: bin
     filter:
       - pm
@@ -21,6 +23,7 @@ extraResources:
 npmRebuild: false
 asar: true
 afterPack: scripts/after-pack.cjs
+publish: null
 
 mac:
   category: public.app-category.productivity
@@ -30,20 +33,61 @@ mac:
       to: native
       filter:
         - "*.node"
-  target:
-    - dir
   # Icon Composer source. electron-builder compiles it with actool (Xcode 26+)
   # into Assets.car and sets CFBundleIconName, so macOS 26+ draws the glass,
   # the shadow and the Default, Dark, Clear and Tinted styles itself.
   icon: build/AppIcon.icon
+  # Signed without an Apple certificate. Left unsigned, the seal Electron ships
+  # with no longer matches and macOS calls a downloaded app damaged.
+  identity: "-"
   hardenedRuntime: false
   gatekeeperAssess: false
 
-win:
-  target:
-    - dir
+dmg:
+  artifactName: APM-${version}-universal.${ext}
+  writeUpdateInfo: false
+  title: Install APM
+  # From build/dmg-background.html, which has the icon positions too.
+  background: build/dmg-background.tiff
+  iconSize: 112
+  iconTextSize: 13
+  contents:
+    - x: 170
+      y: 236
+      type: file
+    - x: 490
+      y: 236
+      type: link
+      path: /Applications
+
+# One installer for x64 and ARM64. Installs for the current user, so it never
+# asks for an administrator.
+nsis:
+  artifactName: APM-${version}-setup.${ext}
+  oneClick: true
+  perMachine: false
+  differentialPackage: false
 
 linux:
-  target:
-    - dir
+  artifactName: APM-${version}-linux-${arch}.${ext}
+  executableName: apm-desktop
   category: Utility
+  synopsis: Desktop app for APM, the Advanced Password Manager
+  files:
+    - build/icon.png
+
+deb:
+  # electron-builder's own list, plus libasound and libgbm. Electron does not
+  # start without them, and a minimal install has neither.
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libasound2t64 | libasound2
+    - libgbm1

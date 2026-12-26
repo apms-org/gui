@@ -1,0 +1,22 @@
+# Maintainer: aaravmaloo
+pkgname=apm-desktop-bin
+pkgver={{version}}
+pkgrel=1
+pkgdesc="Desktop app for APM, the Advanced Password Manager"
+arch=('x86_64')
+url="https://github.com/apms-org/gui"
+license=('GPL-3.0-only')
+depends=('alsa-lib' 'at-spi2-core' 'gtk3' 'libnotify' 'libsecret' 'libxss' 'libxtst' 'mesa' 'nss' 'xdg-utils')
+provides=('apm-desktop')
+conflicts=('apm-desktop')
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/APM-$pkgver-linux-amd64.deb")
+sha256sums=('{{sha256:APM-VERSION-linux-amd64.deb}}')
+noextract=("APM-$pkgver-linux-amd64.deb")
+
+package() {
+  bsdtar -xOf "APM-$pkgver-linux-amd64.deb" data.tar.xz | bsdtar -xJf - -C "$pkgdir"
+  chmod 4755 "$pkgdir/opt/APM/chrome-sandbox"
+  install -d "$pkgdir/usr/bin"
+  ln -s /opt/APM/apm-desktop "$pkgdir/usr/bin/apm-desktop"
+}

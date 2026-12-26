@@ -1,0 +1,90 @@
+name: Test
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore: ["**.md"]
+  pull_request:
+    branches: [main, master]
+  # The release runs the same tests, against the pm it will ship.
+  workflow_call:
+    inputs:
+      cli_ref:
+        description: Branch or tag of apms-org/cli to build pm from
+        type: string
+        default: master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    name: Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            blacksmith: blacksmith-2vcpu-ubuntu-2404
+            github: ubuntu-latest
+          - name: macos
+            blacksmith: blacksmith-6vcpu-macos-latest
+            github: macos-latest
+          - name: windows
+            blacksmith: blacksmith-2vcpu-windows-2025
+            github: windows-latest
+    # Set the repository variable TEST_RUNNERS to "github" to run on GitHub's
+    # own machines, for example when Blacksmith's free minutes run out.
+    runs-on: ${{ vars.TEST_RUNNERS == 'github' && matrix.github || matrix.blacksmith }}
+    timeout-minutes: 15
+    env:
+      APM_SHOTS: ${{ github.workspace }}/shots
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: apms-org/cli
+          ref: ${{ inputs.cli_ref || 'master' }}
+          path: .cache/cli
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .cache/cli/go.mod
+          cache-dependency-path: .cache/cli/go.sum
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+      - run: pnpm build:backend --src .cache/cli
+      - run: pnpm test:engine
+
+      - run: pnpm build
+      - if: runner.os == 'macOS'
+        run: pnpm build:native
+      - if: runner.os != 'Linux'
+        run: pnpm test:app
+      # Ubuntu blocks the browser sandbox for programs without an AppArmor
+      # profile. The .deb brings one; Electron from node_modules has none.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a pnpm test:app
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-${{ matrix.name }}
+          path: shots
+          if-no-files-found: ignore

@@ -18,3 +18,7 @@ npm-debug.log*
 *.pem
 .eslintcache
 /.cache/
+
+.env
+/packages/
+/shots/

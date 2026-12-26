@@ -1,107 +1,271 @@
-name: Build & Release
+name: Release
 
+# Pushing a tag vX.Y.Z tests, builds, installs and runs the app on every
+# system, then publishes it. Each job needs the one before it, so nothing is
+# published unless everything passed. Running it by hand does all of that and
+# stops before publishing.
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  check:
+    name: Check version and secrets
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::package.json is $version but the tag is $GITHUB_REF_NAME. Bump package.json before tagging."
+            exit 1
+          fi
+          # The app ships pm from the CLI tag with the same number.
+          if [ -z "$(git ls-remote --tags https://github.com/apms-org/cli.git "refs/tags/v$version")" ]; then
+            echo "::error::apms-org/cli has no tag v$version. Release the CLI first."
+            exit 1
+          fi
+      - if: github.ref_type == 'tag'
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          missing=()
+          for name in AUR_SSH_PRIVATE_KEY TAP_GITHUB_TOKEN WINGET_TOKEN; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Add these repository secrets before releasing: ${missing[*]}"
+            exit 1
+          fi
+
+  test:
+    needs: check
+    uses: ./.github/workflows/test.yml
+    with:
+      cli_ref: v${{ needs.check.outputs.version }}
+
   build:
     name: Build (${{ matrix.name }})
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - { name: macos, os: macos-latest }
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.25.x"
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.name }}
+          path: |
+            release/APM-*.dmg
+            release/APM-*.exe
+            release/APM-*.AppImage
+            release/APM-*.deb
+            release/APM-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  # Installs what was built the way a person would, then runs the app test on it.
+  install:
+    name: Install (${{ matrix.name }})
+    needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            name: macos
-            args: --all
-          - os: windows-latest
-            name: windows_amd64
-            args: --arch x64
-          - os: ubuntu-latest
-            name: linux_amd64
-            args: --arch x64
-
+          - { name: macOS Apple silicon, os: macos-latest, app: macos }
+          - { name: macOS Intel, os: macos-15-intel, app: macos }
+          - { name: Windows x64, os: windows-latest, app: windows }
+          - { name: Windows ARM64, os: windows-11-arm, app: windows }
+          - { name: Linux deb, os: ubuntu-latest, app: linux }
+          - { name: Linux AppImage, os: ubuntu-22.04, app: linux }
     runs-on: ${{ matrix.os }}
-
-    # The app and pm ship from the same tag with the same number: a GUI tag
-    # vX.Y.Z builds pm from apms-org/apm at vX.Y.Z (scripts/build-backend.mjs
-    # --release, run by release.mjs). Push the CLI tag first.
+    timeout-minutes: 20
     env:
-      APM_CLI_REPO: https://github.com/apms-org/apm.git
-
+      APM_SHOTS: ${{ github.workspace }}/shots
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 12.29.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: pnpm
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.25.x"
-
       - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-${{ matrix.app }}
+          path: out
 
-      - run: pnpm test
-
-      - name: Check version matches tag
-        shell: bash
+      - if: runner.os == 'macOS'
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "package.json is $version but the tag is $GITHUB_REF_NAME. Bump package.json before tagging." >&2
-            exit 1
-          fi
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" out/APM-*-universal.dmg
+          cp -R "$RUNNER_TEMP/dmg/APM.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          codesign --verify --deep --strict /Applications/APM.app
+          test -f /Applications/APM.app/Contents/Resources/Assets.car
+          test -f /Applications/APM.app/Contents/Resources/native/apm_touchid.node
+          APM_APP=/Applications/APM.app/Contents/MacOS/APM pnpm test:app
 
-      - name: Build app
-        run: node scripts/release.mjs ${{ matrix.args }}
-
-      - name: Package (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          mkdir -p out
-          for arch in arm64 amd64; do
-            ditto -c -k --sequesterRsrc --keepParent "release/$arch/APM.app" "out/APM-${GITHUB_REF_NAME}-darwin_${arch}.zip"
-          done
-
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
+      - if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force out | Out-Null
-          Compress-Archive -Path "release/amd64/win-unpacked/*" -DestinationPath "out/APM-$env:GITHUB_REF_NAME-windows_amd64.zip"
+          $setup = (Get-Item out/APM-*-setup.exe).FullName
+          $p = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installer exited with $($p.ExitCode)" }
+          $env:APM_APP = "$env:LOCALAPPDATA\Programs\apm-desktop\APM.exe"
+          if (-not (Test-Path $env:APM_APP)) { throw "APM was not installed at $env:APM_APP" }
+          pnpm test:app
+          exit $LASTEXITCODE
 
-      - name: Package (Linux)
-        if: runner.os == 'Linux'
+      - if: matrix.name == 'Linux deb'
         run: |
-          mkdir -p out
-          tar -czf "out/APM-${GITHUB_REF_NAME}-linux_amd64.tar.gz" -C release/amd64 linux-unpacked
+          sudo apt-get update
+          sudo apt-get install -y ./out/APM-*-linux-amd64.deb
+          APM_APP=/opt/APM/apm-desktop xvfb-run -a pnpm test:app
 
-      - uses: actions/upload-artifact@v4
+      - if: matrix.name == 'Linux AppImage'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2
+          chmod +x out/APM-*.AppImage
+          APM_APP="$(realpath out/APM-*.AppImage)" xvfb-run -a pnpm test:app
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.name }}
-          path: out/*
+          name: shots-${{ matrix.name }}
+          path: shots
+          if-no-files-found: ignore
 
   release:
-    needs: build
+    name: Publish the GitHub release
+    needs: install
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          path: artifacts
+          path: out
+          pattern: app-*
           merge-multiple: true
-
-      - uses: softprops/action-gh-release@v2
+      - run: node scripts/render-packages.mjs out packages
+      - run: cd out && sha256sum APM-* > SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --generate-notes --title "APM $GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v7
         with:
-          files: artifacts/*
-          generate_release_notes: true
+          name: packages
+          path: packages
+
+  homebrew:
+    name: Update the Homebrew cask
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: aaravmaloo/homebrew-tap
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: tap
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - run: |
+          cp packages/homebrew/apm.rb tap/Casks/apm.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/apm.rb
+          git diff --cached --quiet && exit 0
+          git commit -m "Update apm to $GITHUB_REF_NAME"
+          git push
+
+  winget:
+    name: Submit to WinGet
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - name: Install komac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v2.17.2 --repo russellbanks/Komac --pattern "komac-*-x86_64-unknown-linux-gnu.tar.gz" --output - | sudo tar -xz -C /usr/local/bin
+      - env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          KOMAC_FORK_OWNER: aaravmaloo
+        run: |
+          komac sync-fork
+          komac submit --yes packages/winget
+
+  aur:
+    name: Push to the AUR
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      # Builds the package from the published release first, so a broken one
+      # never reaches the AUR.
+      - name: Build the package on Arch
+        run: |
+          chmod -R a+rwX packages/aur
+          docker run --rm -v "$PWD/packages/aur:/pkg" -w /pkg archlinux:base-devel bash -ec '
+            useradd builder
+            chown -R builder .
+            su builder -c "makepkg --nodeps && makepkg --printsrcinfo > .SRCINFO"'
+          sudo chown -R "$USER" packages/aur
+      - name: Push
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          install -m 600 /dev/stdin ~/.ssh/aur <<< "$AUR_SSH_PRIVATE_KEY"
+          echo "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/apm-desktop-bin.git aur
+          cp packages/aur/PKGBUILD packages/aur/.SRCINFO aur/
+          cd aur
+          git config user.name "aaravmaloo"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add PKGBUILD .SRCINFO
+          git diff --cached --quiet && exit 0
+          git commit -m "Update to $GITHUB_REF_NAME"
+          git push origin HEAD:master

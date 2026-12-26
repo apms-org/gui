@@ -4,6 +4,9 @@
   "version": "12.0.0",
   "description": "APM desktop app. A native window around the pm vault engine.",
   "private": true,
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/apms-org/gui",
+  "desktopName": "apm-desktop.desktop",
   "author": "aaravmaloo <aaravmaloo06@gmail.com>",
   "main": "electron/main.js",
   "scripts": {
@@ -17,14 +20,18 @@
     "start": "electron .",
     "web": "node scripts/build-renderer.mjs && node scripts/web-bridge.mjs",
     "dist": "node scripts/release.mjs",
-    "local": "node scripts/release.mjs --src ../CLI",
+    "local": "node scripts/release.mjs --dir --src ../CLI",
     "test": "node --test \"test/*.test.js\"",
+    "test:engine": "node --test \"test/engine/*.test.js\"",
+    "test:app": "node --test \"test/app/*.test.js\"",
     "ds:sync": "node scripts/sync-design-system.mjs",
-    "icon:dev": "node scripts/render-icon.mjs"
+    "icon:dev": "node scripts/render-icon.mjs",
+    "dmg:background": "node scripts/render-dmg-background.mjs"
   },
   "devDependencies": {
     "electron": "^43.3.0",
     "electron-builder": "^26.15.3",
+    "playwright-core": "^1.66.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "rolldown": "1.2.3"

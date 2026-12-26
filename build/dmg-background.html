@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>APM disk image window</title>
+<!-- Source of build/dmg-background.tiff. Render it with pnpm dmg:background.
+     660 x 420 pt. electron-builder.yml puts the 112 pt icons at 170,236 and 490,236. -->
+<style>
+@font-face{font-family:Geist;src:url("../vendor/design-system/fonts/Geist-Variable.woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{position:relative;width:660px;height:420px;overflow:hidden;background:#fff;color:#111113;font-family:Geist;-webkit-font-smoothing:antialiased}
+/* The lock screen's grid, fading out from the middle. */
+.grid{position:absolute;inset:0;background:linear-gradient(#ececf0 1px,transparent 1px) 0 11px/55px 55px,linear-gradient(90deg,#ececf0 1px,transparent 1px) 0 0/55px 55px;mask:radial-gradient(ellipse 62% 74% at 50% 60%,#000 10%,transparent 100%)}
+h1{position:absolute;top:50px;width:100%;text-align:center;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.025em}
+p{position:absolute;top:82px;width:100%;text-align:center;font-size:13px;line-height:20px;color:#5b5b65}
+p b{font-weight:500;color:#111113}
+svg{position:absolute;inset:0}
+#bird{filter:brightness(0)}
+</style>
+<div class="grid"></div>
+<h1>Install APM</h1>
+<p>Drag <b>APM</b> to <b>Applications</b></p>
+<svg width="660" height="420" viewBox="0 0 660 420" fill="none">
+  <path d="M254 252C274 226 306 216 338 226" stroke="#111113" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 7"/>
+  <image id="bird" href="AppIcon.icon/Assets/bird.svg" x="336" y="191" width="72" height="72"/>
+</svg>

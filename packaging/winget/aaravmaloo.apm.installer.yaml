@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: aaravmaloo.apm
+PackageVersion: {{version}}
+InstallerType: nullsoft
+Scope: user
+UpgradeBehavior: install
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/apms-org/gui/releases/download/v{{version}}/APM-{{version}}-setup.exe
+  InstallerSha256: {{SHA256:APM-VERSION-setup.exe}}
+- Architecture: arm64
+  InstallerUrl: https://github.com/apms-org/gui/releases/download/v{{version}}/APM-{{version}}-setup.exe
+  InstallerSha256: {{SHA256:APM-VERSION-setup.exe}}
+ManifestType: installer
+ManifestVersion: 1.28.0

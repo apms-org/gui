@@ -1,62 +1,44 @@
+// Builds the app for the system it runs on, into release/.
+//
+//   node scripts/release.mjs          installers: a universal .dmg, a .exe for
+//                                     x64 and ARM64, or .AppImage, .deb and .tar.gz
+//   node scripts/release.mjs --dir    just the app, for this machine
+//   --src <path>                      build pm from a local copy, not the release tag
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const APP_NAME = "APM.app";
-const OUT = { arm64: "arm64", x64: "amd64" };
+const TARGETS = {
+  darwin: { flag: "--mac", formats: ["dmg"], arches: ["arm64", "x64"], packArch: ["universal"] },
+  win32: { flag: "--win", formats: ["nsis"], arches: ["x64", "arm64"], packArch: ["x64", "arm64"] },
+  linux: { flag: "--linux", formats: ["AppImage", "deb", "tar.gz"], arches: ["x64"], packArch: ["x64"] }
+};
 
-function arg(name) {
-  const i = process.argv.indexOf("--" + name);
-  if (i >= 0 && process.argv[i + 1]) return process.argv[i + 1];
-  const eq = process.argv.find((a) => a.startsWith("--" + name + "="));
-  return eq ? eq.slice(name.length + 3) : undefined;
-}
-
-function run(cmd, args, env) {
-  const r = spawnSync(cmd, args, { cwd: root, stdio: "inherit", env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false", ...(env || {}) } });
+function run(script, args) {
+  const r = spawnSync(process.execPath, [script, ...args], { cwd: root, stdio: "inherit" });
   if (r.error) throw r.error;
   if (r.status !== 0) process.exit(r.status || 1);
 }
 
-const requested = arg("arch") || (process.argv.includes("--all") ? "all" : process.arch);
-const arches = requested === "all" ? ["arm64", "x64"] : [requested === "amd64" ? "x64" : requested];
-for (const a of arches) {
-  if (!OUT[a]) {
-    console.error("Unsupported arch " + a + ". Use arm64, x64 or all.");
-    process.exit(1);
-  }
+const target = TARGETS[process.platform];
+if (!target) {
+  console.error("APM does not build on " + process.platform + ".");
+  process.exit(1);
 }
+const dirOnly = process.argv.includes("--dir");
+const srcAt = process.argv.indexOf("--src");
+const src = srcAt >= 0 ? ["--src", process.argv[srcAt + 1]] : [];
+const formats = dirOnly ? ["dir"] : target.formats;
+const arches = dirOnly ? [process.arch] : target.arches;
+const packArch = dirOnly ? [process.arch] : target.packArch;
 
-const builderCli = path.join(root, "node_modules", "electron-builder", "cli.js");
-const platformFlag = process.platform === "darwin" ? "--mac" : process.platform === "win32" ? "--win" : "--linux";
+run("scripts/build-renderer.mjs", []);
+run("scripts/build-native.mjs", []);
+// electron-builder.yml takes each architecture's pm from its own folder.
+const exe = process.platform === "win32" ? "pm.exe" : "pm";
+for (const arch of arches) run("scripts/build-backend.mjs", ["--release", "--arch", arch, "--out", path.join("bin", arch, exe), ...src]);
 
-run(process.execPath, [path.join("scripts", "build-renderer.mjs")]);
-// Universal binary, so one build serves both arches.
-run(process.execPath, [path.join("scripts", "build-native.mjs")]);
 fs.rmSync(path.join(root, "release"), { recursive: true, force: true });
-
-for (const arch of arches) {
-  const outDir = OUT[arch];
-  console.log("\nbuilding " + arch + " into release/" + outDir);
-  run(process.execPath, [path.join("scripts", "build-backend.mjs"), "--release", "--arch", arch, ...(arg("src") ? ["--src", arg("src")] : [])]);
-  run(process.execPath, [builderCli, platformFlag,"dir", "--" + arch, "-c.directories.output=release/" + outDir]);
-  if (process.platform === "darwin") {
-    const nested = path.join(root, "release", outDir, arch === "arm64" ? "mac-arm64" : "mac", APP_NAME);
-    const dest = path.join(root, "release", outDir, APP_NAME);
-    if (!fs.existsSync(nested)) {
-      console.error("Expected " + nested + " but it was not produced.");
-      process.exit(1);
-    }
-    fs.rmSync(dest, { recursive: true, force: true });
-    fs.renameSync(nested, dest);
-    fs.rmSync(path.dirname(nested), { recursive: true, force: true });
-    console.log("ready: " + path.relative(root, dest));
-  }
-}
-
-if (arches.some((a) => a !== process.arch)) {
-  console.log("\nrebuilding bin/pm for this machine");
-  run(process.execPath, [path.join("scripts", "build-backend.mjs")]);
-}
+run("node_modules/electron-builder/cli.js", [target.flag, ...formats, ...packArch.map((a) => "--" + a), "--publish", "never"]);

@@ -1,6 +1,6 @@
 # APM Desktop
 
-The desktop app for [APM](https://github.com/apms-org/apm). It is a native window around the same vault engine the `pm` CLI uses, so the app and the CLI always read and write the same vault file, history and audit log.
+The desktop app for [APM](https://github.com/apms-org/cli). It is a native window around the same vault engine the `pm` CLI uses, so the app and the CLI always read and write the same vault file, history and audit log.
 
 ## How it works
 
@@ -23,7 +23,7 @@ pnpm build           # bundle the renderer into dist/
 pnpm start           # open the app
 pnpm dev             # all three steps in one go
 pnpm build:watch     # rebuild the renderer on every change
-pnpm test            # shell tests (node --test)
+pnpm test            # shell tests (see Tests)
 ```
 
 ### Where the backend comes from
@@ -34,9 +34,9 @@ The app and `pm` are one product with one version: both ship from the same tag w
 
 1. `APM_SRC=<path>` or `--src <path>`.
 2. A `CLI` folder next to this one, as it is (uncommitted changes included).
-3. Otherwise it clones the CLI (`APM_CLI_REPO`, default https://github.com/apms-org/apm.git, at `APM_CLI_REF`, default `master`) into `.cache/cli` and builds that.
+3. Otherwise it clones the CLI (`APM_CLI_REPO`, default https://github.com/apms-org/cli.git, at `APM_CLI_REF`, default `master`) into `.cache/cli` and builds that.
 
-`node scripts/build-backend.mjs --release` (what `pnpm dist` runs) builds from the tag `v<version>` and never from `master`. It uses `../CLI` only when that is a clean checkout sitting exactly on the tag, otherwise it shallow fetches the tag into `.cache/cli`. If the tag is not on apms-org/apm yet it stops: tag and push the CLI first. `--src` still works but prints a warning that the build is not reproducible.
+`node scripts/build-backend.mjs --release` (what `pnpm dist` runs) builds from the tag `v<version>` and never from `master`. It uses `../CLI` only when that is a clean checkout sitting exactly on the tag, otherwise it shallow fetches the tag into `.cache/cli`. If the tag is not on apms-org/cli yet it stops: tag and push the CLI first. `--src` still works but prints a warning that the build is not reproducible.
 
 Every build stamps `-X main.Version=<version>`, checks that the binary has the `desktop` command, and checks that `pm --version` reports the app's version. A mismatch fails a release build and only warns in a dev build. Without Go, a dev build keeps an existing `bin/pm`, `APM_PM_PATH` or a `pm` on your PATH and says which one the app will use; a release build stops.
 
@@ -69,11 +69,41 @@ Developing APM and maintaining the entire suite is not easy to do all at once. H
 - AI edits must be tested thoroughly
 These policies make sure we use AI responsibly and make APM better for everyone! 
 
+## Tests
+
+| Command | What it checks | Time |
+| --- | --- | --- |
+| `pnpm test` | The Electron shell and the store, with fakes | under 1s |
+| `pnpm test:engine` | A real `pm`, over the same channel the app uses | about 5s |
+| `pnpm test:app` | The real window: create a vault, add an item, lock, unlock, restart | about 15s |
+
+The engine and app tests need `pnpm build:backend`, and the app test needs `pnpm build` too. Both use a throwaway home folder and vault, so they never touch your own. `APM_APP=<executable> pnpm test:app` runs the app test on an installed APM, and `APM_SHOTS=<folder>` keeps a picture of the window when a step fails.
+
+Every push runs all three on macOS, Windows and Linux, on Blacksmith's machines (`.github/workflows/test.yml`). Set the repository variable `TEST_RUNNERS` to `github` to use GitHub's instead.
+
 ## Release
 
-Releases of the app (apms-org/gui) and the CLI (apms-org/apm) share a number. To ship X.Y.Z:
+Releases of the app (apms-org/gui) and the CLI (apms-org/cli) share a number. To ship X.Y.Z:
 
-1. Tag the CLI `vX.Y.Z` and push the tag to apms-org/apm (its own release runs from it).
-2. Set `version` in `package.json` to `X.Y.Z`, commit, tag `vX.Y.Z` and push.
+1. Tag the CLI `vX.Y.Z` and push the tag to apms-org/cli (its own release runs from it).
+2. Set `version` in `package.json` to `X.Y.Z` and commit.
+3. Run the **Release** workflow by hand. It tests, builds, installs and runs the app on every system, and publishes nothing.
+4. Tag the commit `vX.Y.Z` and push the tag. The same run now ends by publishing.
 
-`pnpm dist` builds the renderer, `pm` from the CLI tag (`--release`) and an unpacked app for this machine into `release/`. `node scripts/release.mjs --all` builds `release/arm64/APM.app` and `release/amd64/APM.app`. Tags starting with `v` run the same build in CI, which first checks that the tag matches `package.json`, and publish zipped bundles.
+| System | File | Also published to |
+| --- | --- | --- |
+| macOS, Apple silicon and Intel | `APM-X.Y.Z-universal.dmg` | Homebrew cask `apm` in aaravmaloo/homebrew-tap |
+| Windows, x64 and ARM64 | `APM-X.Y.Z-setup.exe` | WinGet, `aaravmaloo.apm` |
+| Linux, x64 | `APM-X.Y.Z-linux-x86_64.AppImage`, `-amd64.deb`, `-x64.tar.gz` | AUR, `apm-desktop-bin` |
+
+`packaging/` holds the cask, the WinGet manifests and the PKGBUILD. The release fills in the version and checksums (`scripts/render-packages.mjs`).
+
+The release needs three repository secrets: `AUR_SSH_PRIVATE_KEY`, `TAP_GITHUB_TOKEN` and `WINGET_TOKEN`. If one is missing, a tag stops before anything is built.
+
+The Mac app is signed without an Apple certificate and is not notarized, and the Windows installer is not signed, so both systems warn the first time.
+
+`pnpm dist` builds the same files for the system you are on into `release/`. `pnpm local` builds only the app, for this machine, with `pm` from `../CLI`. The disk image window is drawn in `build/dmg-background.html`; run `pnpm dmg:background` after changing it.
+
+## License
+
+[GPL-3.0](LICENSE)

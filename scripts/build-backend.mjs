@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const VERSION = pkg.version;
-const CLI_REPO = process.env.APM_CLI_REPO || "https://github.com/apms-org/apm.git";
+const CLI_REPO = process.env.APM_CLI_REPO || "https://github.com/apms-org/cli.git";
 // A release builds pm from the tag with the app's version, so the app and pm
 // ship from the same tag with the same number. Dev builds use the working
 // copy next to this folder, or APM_CLI_REF (default master) when there is none.
@@ -30,7 +30,7 @@ function capture(cmd, args, opts) {
   return { ok: !r.error && r.status === 0, out: String(r.stdout || "").trim(), err: String(r.stderr || "").trim() };
 }
 
-// github.com/apms-org/apm.git -> apms-org/apm
+// github.com/apms-org/cli.git -> apms-org/cli
 function repoName(url) {
   const m = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url);
   return m ? m[1] : url;
