@@ -8,10 +8,6 @@ import LINKS from "../../../electron/links.json";
 
 const cx = U.cx;
 
-function Traffic() {
-  return <div className="traffic" aria-hidden="true"><i /><i /><i /></div>;
-}
-
 function ErrorLine({ children }) {
   if (!children) return null;
   return <A.Hint tone="danger" icon="triangle-alert">{children}</A.Hint>;
@@ -282,7 +278,6 @@ export function Setup({ onCancel }) {
   if (finished) {
     return (
       <>
-        <Traffic />
         <A.Wizard steps={steps} complete title="Your vault is ready" description={"Encrypted with " + describe(P) + " and " + chosenCipher + ". Here is what most people do next."}>
           <div className="next-grid">
             <A.ChoiceTile variant="list" arrow icon="download" title="Import passwords" description="From a CSV, JSON or otpauth export." onClick={() => { act.enter(); setTimeout(() => window.dispatchEvent(new CustomEvent("apm:open", { detail: { name: "import" } })), 50); }} />
@@ -297,7 +292,6 @@ export function Setup({ onCancel }) {
 
   return (
     <>
-      <Traffic />
       <A.Wizard steps={steps} value={SETUP_STEPS[step]} reached={SETUP_STEPS[reached]} onStep={(v) => setStep(SETUP_STEPS.indexOf(v))} note={U.os("Everything stays on this Mac.")}
         title={titles[step][0]} description={titles[step][1]} bodyKey={step}
         footerStart={created ? null : <A.Button variant="ghost" onClick={() => (step === 0 ? onCancel() : setStep(step - 1))} disabled={creating}>{step === 0 ? "Cancel" : "Back"}</A.Button>}

@@ -7,6 +7,10 @@ const os = require("node:os");
 const path = require("node:path");
 const { CliInstaller, UNSUPPORTED, shellQuote, appleScriptString, bundleRootFor } = require("../electron/cli-install");
 
+// The pm command is only installed on macOS. These tests make real symlinks and
+// folders, so they run anywhere with the same path rules.
+const posix = { skip: process.platform === "win32" ? "macOS only" : false };
+
 function sandbox(t) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "apm-cli-install-")));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -32,7 +36,7 @@ function make(s, o) {
   }, o || {}));
 }
 
-test("unsupported outside the packaged macOS app", async (t) => {
+test("unsupported outside the packaged macOS app", posix, async (t) => {
   const s = sandbox(t);
   for (const o of [{ packaged: false }, { platform: "linux" }, { platform: "win32" }]) {
     const c = make(s, o);
@@ -46,7 +50,7 @@ test("unsupported outside the packaged macOS app", async (t) => {
   assert.equal(fs.existsSync(s.link), false);
 });
 
-test("install creates the link, the folder, and is idempotent", async (t) => {
+test("install creates the link, the folder, and is idempotent", posix, async (t) => {
   const s = sandbox(t);
   const c = make(s);
   assert.deepEqual(await c.status(), { link: s.link, bundled: s.bundled, version: "12.0.0", supported: true, state: "missing", installed: false, found: null, conflict: null });
@@ -58,7 +62,7 @@ test("install creates the link, the folder, and is idempotent", async (t) => {
   assert.deepEqual(fs.readdirSync(s.binDir), ["pm"]);
 });
 
-test("install replaces another symlink but never a regular file", async (t) => {
+test("install replaces another symlink but never a regular file", posix, async (t) => {
   const s = sandbox(t);
   const other = path.join(s.dir, "other-pm");
   fs.writeFileSync(other, "old", { mode: 0o755 });
@@ -76,7 +80,7 @@ test("install replaces another symlink but never a regular file", async (t) => {
   assert.equal(fs.readFileSync(s.link, "utf8"), "a real pm");
 });
 
-test("reports a different pm earlier on PATH", async (t) => {
+test("reports a different pm earlier on PATH", posix, async (t) => {
   const s = sandbox(t);
   const early = path.join(s.dir, "early");
   fs.mkdirSync(early);
@@ -95,7 +99,7 @@ test("reports a different pm earlier on PATH", async (t) => {
   assert.equal((await c.status()).conflict, null);
 });
 
-test("uninstall removes only a link into this app", async (t) => {
+test("uninstall removes only a link into this app", posix, async (t) => {
   const s = sandbox(t);
   const c = make(s);
   assert.equal((await c.uninstall()).installed, false);
@@ -125,7 +129,7 @@ function deniedFs(codes) {
   });
 }
 
-test("falls back to an administrator prompt with quoted paths", async (t) => {
+test("falls back to an administrator prompt with quoted paths", posix, async (t) => {
   const s = sandbox(t);
   const calls = [];
   const exec = async (file, args) => {
@@ -151,7 +155,7 @@ test("falls back to an administrator prompt with quoted paths", async (t) => {
   assert.match(removed[0], /rm -f/);
 });
 
-test("a cancelled administrator prompt is reported as cancelled", async (t) => {
+test("a cancelled administrator prompt is reported as cancelled", posix, async (t) => {
   const s = sandbox(t);
   const exec = async () => { const e = new Error("Command failed"); e.stderr = "execution error: User canceled. (-128)"; throw e; };
   await assert.rejects(make(s, { fs: deniedFs("EACCES"), exec }).install(), { code: "cancelled" });
@@ -159,7 +163,7 @@ test("a cancelled administrator prompt is reported as cancelled", async (t) => {
   await assert.rejects(make(s, { fs: deniedFs("EACCES"), exec: other }).install(), { code: "permission" });
 });
 
-test("other fs errors are not retried as administrator", async (t) => {
+test("other fs errors are not retried as administrator", posix, async (t) => {
   const s = sandbox(t);
   let ran = false;
   const c = make(s, { fs: deniedFs("EROFS"), exec: async () => { ran = true; } });
@@ -174,7 +178,7 @@ test("quoting survives quotes, spaces and backslashes", () => {
   assert.equal(bundleRootFor("/Applications/APM.app/Contents/Resources"), "/Applications/APM.app");
 });
 
-test("states: missing, current, outdated, newer, homebrew", async (t) => {
+test("states: missing, current, outdated, newer, homebrew", posix, async (t) => {
   const s = sandbox(t);
   fs.mkdirSync(s.binDir);
   const versions = {};
@@ -217,7 +221,7 @@ test("states: missing, current, outdated, newer, homebrew", async (t) => {
   assert.equal(fs.readlinkSync(path.join(brewBin, "pm")), path.join(cellar, "pm"));
 });
 
-test("update points an older pm at the app's copy in place", async (t) => {
+test("update points an older pm at the app's copy in place", posix, async (t) => {
   const s = sandbox(t);
   // An old symlinked pm, like ~/.apm/pm next to its vault.
   const home = path.join(s.dir, "dot-apm");

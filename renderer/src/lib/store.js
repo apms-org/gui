@@ -190,6 +190,7 @@ function dropSession(reason) {
   S.disk = null;
   S.media = Object.assign(freshMedia(), { supported: S.media.supported });
   ui.close(); ui.cmd(false); ui.quick(null); ui.edit(null); ui.setMulti([]);
+  ui.clearToast(); // it can name an item
   if (was) A.refreshStatus();
   emit();
 }

@@ -26,12 +26,12 @@ test("packaged app never falls back to a dev build or PATH", () => {
   const missing = { path: null, source: "missing" };
   assert.deepEqual(paths.resolvePmPath({ ...base, exists: fakeFs(["/gui/bin/pm", "/usr/local/bin/pm"]) }), missing);
   assert.deepEqual(paths.resolvePmPath({ ...base, resourcesPath: undefined, exists: fakeFs(["/gui/bin/pm", "/usr/local/bin/pm"]) }), missing);
-  assert.deepEqual(paths.resolvePmPath({ ...base, platform: "win32", exists: fakeFs([path.join("/res", "bin", "pm.exe")]) }), { path: path.join("/res", "bin", "pm.exe"), source: "bundled" });
+  assert.deepEqual(paths.resolvePmPath({ ...base, platform: "win32", exists: fakeFs(["\\res\\bin\\pm.exe"]) }), { path: "\\res\\bin\\pm.exe", source: "bundled" });
 });
 
 test("pm binary on Windows looks for pm.exe", () => {
-  const found = paths.findOnPath("pm", "C:\\tools;C:\\bin", fakeFs([path.join("C:\\bin", "pm.exe")]), "win32");
-  assert.equal(found, path.join("C:\\bin", "pm.exe"));
+  const found = paths.findOnPath("pm", "C:\\tools;C:\\bin", fakeFs(["C:\\bin\\pm.exe"]), "win32");
+  assert.equal(found, "C:\\bin\\pm.exe");
 });
 
 test("vault path: config, env, pm on PATH, legacy, default", () => {
@@ -48,6 +48,19 @@ test("vault path: config, env, pm on PATH, legacy, default", () => {
   assert.deepEqual(r({ env: { PATH: "/opt/bin" }, exists: fakeFs(["/opt/bin/pm", legacy]) }), { path: legacy, source: "legacy" });
   assert.deepEqual(r({ exists: fakeFs([legacy]) }), { path: legacy, source: "legacy" });
   assert.deepEqual(r({}), { path: "/Users/me/.apm/vault.dat", source: "default" });
+});
+
+test("Windows paths: pm.exe, drive letters and backslashes", () => {
+  const home = "C:\\Users\\me";
+  const exists = fakeFs(["C:\\APM\\resources\\bin\\pm.exe", "D:\\tools\\pm.exe", "D:\\tools\\vault.dat"]);
+  const pm = (o) => paths.resolvePmPath({ platform: "win32", guiRoot: "C:\\gui", resourcesPath: "C:\\APM\\resources", exists, env: {}, ...o });
+  assert.deepEqual(pm({ packaged: true }), { path: "C:\\APM\\resources\\bin\\pm.exe", source: "bundled" });
+  assert.deepEqual(pm({ env: { PATH: "C:\\Windows;D:\\tools" } }), { path: "D:\\tools\\pm.exe", source: "path" });
+  const vault = (o) => paths.resolveVaultPath({ platform: "win32", home, exists: fakeFs([]), env: {}, ...o });
+  assert.deepEqual(vault({}), { path: "C:\\Users\\me\\.apm\\vault.dat", source: "default" });
+  assert.deepEqual(vault({ config: { vaultPath: "E:/vaults/mine.dat" } }), { path: "E:\\vaults\\mine.dat", source: "config" });
+  assert.deepEqual(vault({ env: { APM_VAULT_PATH: "a.dat" }, pmOnPath: "D:\\tools\\pm.exe" }), { path: "D:\\tools\\a.dat", source: "env" });
+  assert.deepEqual(vault({ env: { PATH: "D:\\tools" }, exists }), { path: "D:\\tools\\vault.dat", source: "pm" });
 });
 
 test("config round trips through userData/config.json", () => {

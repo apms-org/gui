@@ -268,7 +268,7 @@ class CliInstaller {
 
 
 function bundleRootFor(resourcesPath) {
-  return resourcesPath ? path.resolve(resourcesPath, "..", "..") : null;
+  return resourcesPath ? path.posix.resolve(resourcesPath, "..", "..") : null;
 }
 
 module.exports = { CliInstaller, LINK, UNSUPPORTED, shellQuote, appleScriptString, defaultPathDirs, bundleRootFor, compareVersions };

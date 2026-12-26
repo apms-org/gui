@@ -428,7 +428,8 @@ function createWindow() {
     show: false,
     backgroundColor: dark ? "#09090b" : "#ffffff",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-    ...(app.isPackaged ? {} : { icon: devIcon() }),
+    // Packaged, Windows and macOS take the icon from the app itself.
+    ...(app.isPackaged && process.platform !== "linux" ? {} : { icon: devIcon() }),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -535,7 +536,9 @@ if (!app.requestSingleInstanceLock()) {
       url: SCHEME + "://" + HOST + "/approval.html",
       preload: path.join(__dirname, "approval-preload.js"),
       packaged: app.isPackaged,
-      log: (line) => process.stderr.write(line + "\n")
+      log: (line) => process.stderr.write(line + "\n"),
+      app,
+      mainWindow: () => mainWindow
     });
     signIns = new SignInNotifier({
       Notification,

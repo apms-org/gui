@@ -149,7 +149,7 @@ export function About() {
       <Card flush>
         <A.SettingRow title="Version"><span className="mono">{info.version || "unknown"}</span></A.SettingRow>
         <A.SettingRow title="Vault format" description="APMVAULT header, v4 payload"><span className="mono">v4</span></A.SettingRow>
-        <A.SettingRow title="License"><span>MIT</span></A.SettingRow>
+        <A.SettingRow title="License"><span>GPL-3.0</span></A.SettingRow>
         <A.SettingRow title="Source"><A.Button size="sm" variant="ghost" iconRight="arrow-up-right" onClick={() => openUrl(LINKS.repo)}>{bare(LINKS.repo)}</A.Button></A.SettingRow>
         <A.SettingRow title="Documentation"><A.Button size="sm" variant="ghost" iconRight="arrow-up-right" onClick={() => openUrl(LINKS.docs)}>{bare(LINKS.docs)}</A.Button></A.SettingRow>
         <A.SettingRow title="Keyboard shortcuts"><A.Button size="sm" icon="keyboard" kbd={K.kbd("shortcuts", store.get().prefs.keys)} onClick={() => ui.open("shortcuts")}>Show</A.Button></A.SettingRow>

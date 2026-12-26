@@ -12,14 +12,6 @@
 .lock-account>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lock-hint{justify-content:center;max-width:340px;margin:12px auto 0;text-align:center}
 .lock-derive{margin-top:24px}
-/* Stand-in macOS window buttons for the setup flow outside Electron. */
-.traffic{position:absolute;top:17px;left:16px;z-index:5;display:flex;gap:8px}
-.traffic i{width:12px;height:12px;border-radius:var(--radius-full);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--text) 22%,transparent)}
-.traffic i:nth-child(1){background:#ff5f57}
-.traffic i:nth-child(2){background:#febc2e}
-.traffic i:nth-child(3){background:#28c840}
-
-
 
 .rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 16px;margin:0;padding:0;list-style:none}
 .rules li{display:flex;align-items:center;gap:8px;font-size:13px;line-height:18px;color:var(--text-tertiary);transition:color var(--dur-fast) ease}
@@ -102,7 +94,6 @@
 .method-cli{display:none}
 }
 @media (max-width:560px){
-.traffic{display:none}
 .lock-form .apm-btn,.welcome-choices .apm-btn{--h:46px;font-size:15px}
 .method{grid-template-columns:auto minmax(0,1fr)}
 .method>.apm-btn{grid-column:2;justify-self:start;min-width:112px}
