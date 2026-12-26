@@ -14,14 +14,14 @@ const ROOT = path.join(__dirname, "..", "..");
 const INSTALLED = process.env.APM_APP || null;
 const VERSION = require("../../package.json").version;
 
-async function launch(t, box, problems) {
+async function launch(box, problems) {
   const app = await _electron.launch({
     executablePath: INSTALLED || require("electron"),
     args: INSTALLED ? [] : [ROOT],
     env: box.env,
     timeout: 60000
   });
-  t.after(() => app.close().catch(() => {}));
+  box.stopLater(() => app.close().catch(() => {}));
   const page = await app.firstWindow();
   await page.waitForLoadState();
   page.setDefaultTimeout(20000);
@@ -47,7 +47,7 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 test("create a vault, add an item, lock, unlock, restart", async (t) => {
   const box = sandbox(t);
   const problems = [];
-  const { app, page } = await launch(t, box, problems);
+  const { app, page } = await launch(box, problems);
 
   await step(t, page, "runs its own pm, at the app's version", async () => {
     const info = await page.evaluate(() => window.apm.app.info());
@@ -115,7 +115,7 @@ test("create a vault, add an item, lock, unlock, restart", async (t) => {
   await page.locator(".lock-form input").waitFor();
   await app.close();
 
-  const { page: next } = await launch(t, box, problems);
+  const { page: next } = await launch(box, problems);
   await step(t, next, "a restart finds the same vault, locked", async () => {
     const field = next.locator(".lock-form input");
     await field.fill(PASSWORD);

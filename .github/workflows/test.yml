@@ -77,9 +77,11 @@ jobs:
         run: pnpm test:app
       # Ubuntu blocks the browser sandbox for programs without an AppArmor
       # profile. The .deb brings one; Electron from node_modules has none.
+      # Blacksmith's Ubuntu does not have the setting.
       - if: runner.os == 'Linux'
         run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          setting=kernel.apparmor_restrict_unprivileged_userns
+          if sysctl -n "$setting" 2>/dev/null; then sudo sysctl -w "$setting=0"; fi
           xvfb-run -a pnpm test:app
 
       - if: failure()

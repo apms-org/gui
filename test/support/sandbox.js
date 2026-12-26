@@ -10,8 +10,14 @@ const PASSWORD = "Harbor-Lantern-42!";
 // test. Nothing here reads or changes the vault, sessions or Keychain of the
 // person running the tests, and nothing reaches the network.
 function sandbox(t) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "apm-test-")));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "apm-test-")));
+  // Whatever runs in the folder stops before it goes: Windows does not delete
+  // a folder that a program is using.
+  const running = [];
+  t.after(async () => {
+    for (const stop of running.reverse()) await stop();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
   const home = path.join(dir, "home");
   const tmp = path.join(dir, "tmp");
   const vault = path.join(home, ".apm", "vault.dat");
@@ -38,7 +44,7 @@ function sandbox(t) {
     APM_BRIDGE_PORT: String(42000 + Math.floor(Math.random() * 20000))
   });
   for (const p of [tmp, path.dirname(vault), env.APPDATA, env.LOCALAPPDATA, env.XDG_CONFIG_HOME, env.APM_USER_DATA_DIR]) fs.mkdirSync(p, { recursive: true });
-  return { dir, env, vault };
+  return { dir, env, vault, stopLater: (stop) => running.push(stop) };
 }
 
 module.exports = { sandbox, PASSWORD };

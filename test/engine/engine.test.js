@@ -17,16 +17,16 @@ const PM = resolvePmPath({ packaged: false }).path;
 const FAST = { profile: "custom", custom: { time: 1, memory: 8, threads: 1, saltLen: 16, nonceLen: 12, cipher: "AES-256-GCM" } };
 const SECRET = "s3cret-value-only-in-this-test";
 
-function engine(t, box) {
+function engine(box) {
   const b = new Backend({ command: PM, args: ["desktop", "--vault", box.vault], env: { ...box.env, APM_DESKTOP: "1" }, restarts: 0 });
   b.start();
-  t.after(() => b.stop());
+  box.stopLater(() => b.stop());
   return b;
 }
 
 async function newVault(t) {
   const box = sandbox(t);
-  const b = engine(t, box);
+  const b = engine(box);
   await b.call("vault.setup", { password: PASSWORD, name: "Test", spaces: ["Work"], ...FAST });
   return { box, b };
 }
@@ -36,13 +36,13 @@ const items = async (b) => (await b.call("vault.snapshot")).items;
 
 test("pm answers with the app's version", async (t) => {
   const box = sandbox(t);
-  const hello = await engine(t, box).call("app.hello");
+  const hello = await engine(box).call("app.hello");
   assert.equal(hello.version, require("../../package.json").version);
   assert.equal(hello.vaultPath, box.vault);
 });
 
 test("every engine call the app makes exists in pm", async (t) => {
-  const b = engine(t, sandbox(t));
+  const b = engine(sandbox(t));
   const methods = new Set();
   for (const dir of ["renderer/src", "electron"]) {
     for (const file of fs.readdirSync(path.join(ROOT, dir), { recursive: true })) {
@@ -69,7 +69,7 @@ test("a vault survives lock, unlock and a restart", async (t) => {
   await b.call("vault.unlock", { password: PASSWORD });
   await b.stop();
 
-  const again = engine(t, box);
+  const again = engine(box);
   await again.call("vault.unlock", { password: PASSWORD });
   const [saved] = await items(again);
   assert.equal(saved.f.account, "GitHub");
@@ -107,7 +107,7 @@ test("nothing secret is readable on disk", async (t) => {
 
 test("setup refuses weak passwords and never replaces a vault", async (t) => {
   const box = sandbox(t);
-  const b = engine(t, box);
+  const b = engine(box);
   for (const password of ["", "short1!", "alllowercase1!", "NoDigitsHere!", "NoSymbols123"]) {
     await assert.rejects(b.call("vault.setup", { password, ...FAST }), { code: "invalid" }, JSON.stringify(password));
   }
@@ -123,7 +123,7 @@ test("a damaged vault is reported and left alone", async (t) => {
   await b.stop();
   const cut = fs.readFileSync(box.vault).subarray(0, -20);
   fs.writeFileSync(box.vault, cut);
-  const again = engine(t, box);
+  const again = engine(box);
   await assert.rejects(again.call("vault.unlock", { password: PASSWORD }), { code: "vault_damaged" });
   assert.equal((await again.call("vault.status")).failures, 0);
   assert.deepEqual(fs.readFileSync(box.vault), cut);
