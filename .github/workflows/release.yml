@@ -35,12 +35,13 @@ jobs:
           fi
       - if: github.ref_type == 'tag'
         env:
+          APT_TOKEN: ${{ secrets.APT_TOKEN }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
           WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
           missing=()
-          for name in AUR_SSH_PRIVATE_KEY TAP_GITHUB_TOKEN WINGET_TOKEN; do
+          for name in APT_TOKEN AUR_SSH_PRIVATE_KEY TAP_GITHUB_TOKEN WINGET_TOKEN; do
             [ -n "${!name}" ] || missing+=("$name")
           done
           if [ ${#missing[@]} -gt 0 ]; then
@@ -232,6 +233,16 @@ jobs:
         run: |
           komac sync-fork
           komac submit --yes packages/winget
+
+  apt:
+    name: Update the apt repository
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      # apms-org/apt takes the .deb from the latest release and publishes it.
+      - env:
+          GH_TOKEN: ${{ secrets.APT_TOKEN }}
+        run: gh workflow run publish.yml -R apms-org/apt
 
   aur:
     name: Push to the AUR

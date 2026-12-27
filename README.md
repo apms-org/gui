@@ -129,6 +129,17 @@ The installer is not code-signed. If you see **Windows protected your PC**, choo
 
 ### Linux
 
+On Debian and Ubuntu, add the [APM repository](https://github.com/apms-org/apt) once, then install the app:
+
+```sh
+sudo apt install -y curl
+sudo install -d /etc/apt/keyrings
+sudo curl -fsSL https://github.com/apms-org/apt/releases/download/stable/apm.asc -o /etc/apt/keyrings/apm.asc
+echo "deb [signed-by=/etc/apt/keyrings/apm.asc] https://github.com/apms-org/apt/releases/download/stable ./" | sudo tee /etc/apt/sources.list.d/apm.list
+sudo apt update
+sudo apt install apm-desktop
+```
+
 On Arch Linux, from the [AUR](https://aur.archlinux.org/packages/apm-desktop-bin):
 
 ```sh
@@ -139,7 +150,7 @@ For other systems, get the file from the [latest release](https://github.com/apm
 
 | System | File |
 |---|---|
-| Debian, Ubuntu | `.deb`, then `sudo apt install ./APM-*-linux-amd64.deb` |
+| Debian, Ubuntu, without the repository | `.deb`, then `sudo apt install ./APM-*-linux-amd64.deb` |
 | Any other | `.AppImage`, or the `.tar.gz` |
 
 Every release has a `SHA256SUMS` file to check your download against. More in [Install the desktop app](https://apmwebsite.vercel.app/docs/desktop/install).
